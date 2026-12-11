@@ -3,7 +3,7 @@ const db = require('../config/db');
 exports.obtenerDashboard = async (req, res) => {
     try {
         const [[estudiantes]] = await db.query('SELECT COUNT(*) AS total FROM estudiantes WHERE estado = 1');
-        const [[matriculas]] = await db.query('SELECT COUNT(*) AS total FROM matriculas WHERE estado_matricula = "Activa"');
+        const [[matriculas]] = await db.query("SELECT COUNT(*) AS total FROM matriculas WHERE estado_matricula = 'Activa'");
         const [[ingresos]] = await db.query('SELECT IFNULL(SUM(monto), 0) AS total FROM pagos');
         const [[promedioGeneral]] = await db.query('SELECT IFNULL(ROUND(AVG(promedio_final), 2), 0) AS promedio FROM notas');
 
@@ -32,7 +32,7 @@ exports.reporteMatriculas = async (req, res) => {
         params.push(estado);
     }
     if (busqueda?.trim()) {
-        condiciones.push('(e.identidad LIKE ? OR CONCAT(e.nombres, " ", e.apellidos) LIKE ?)');
+        condiciones.push("(e.identidad LIKE ? OR CONCAT(e.nombres, ' ', e.apellidos) LIKE ?)");
         const term = `%${busqueda.trim()}%`;
         params.push(term, term);
     }
@@ -118,7 +118,7 @@ exports.reportePagos = async (req, res) => {
 
 exports.reporteNotas = async (req, res) => {
     const { id_grado, estado_academico, busqueda } = req.query;
-    const condiciones = ['m.estado_matricula = "Activa"'];
+    const condiciones = ["m.estado_matricula = 'Activa'"];
     const params = [];
 
     if (id_grado) {
@@ -131,7 +131,7 @@ exports.reporteNotas = async (req, res) => {
         condiciones.push('n.promedio_final < 70');
     }
     if (busqueda?.trim()) {
-        condiciones.push('(CONCAT(e.nombres, " ", e.apellidos) LIKE ? OR mat.nombre_materia LIKE ?)');
+        condiciones.push("(CONCAT(e.nombres, ' ', e.apellidos) LIKE ? OR mat.nombre_materia LIKE ?)");
         const term = `%${busqueda.trim()}%`;
         params.push(term, term);
     }

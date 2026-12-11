@@ -74,7 +74,7 @@ exports.matricularEstudiante = async (req, res) => {
         const [[grado]] = await db.query('SELECT cupo_maximo FROM grados WHERE id_grado = ?', [id_grado]);
         if (!grado) return res.status(404).json({ error: 'Grado no encontrado.' });
 
-        const [[conteo]] = await db.query('SELECT COUNT(*) AS total FROM matriculas WHERE id_grado = ? AND estado_matricula = "Activa"', [id_grado]);
+        const [[conteo]] = await db.query("SELECT COUNT(*) AS total FROM matriculas WHERE id_grado = ? AND estado_matricula = 'Activa'", [id_grado]);
         if (!tieneCupoDisponible(conteo.total, grado.cupo_maximo)) {
             return res.status(400).json({ error: 'Regla de negocio: El grado ha alcanzado su cupo máximo.' });
         }
@@ -125,7 +125,7 @@ exports.actualizarMatricula = async (req, res) => {
 
         if (actual.estado_matricula !== 'Activa' && estado_matricula === 'Activa') {
             const [[grado]] = await db.query('SELECT cupo_maximo FROM grados WHERE id_grado = ?', [actual.id_grado]);
-            const [[conteo]] = await db.query('SELECT COUNT(*) AS total FROM matriculas WHERE id_grado = ? AND estado_matricula = "Activa"', [actual.id_grado]);
+            const [[conteo]] = await db.query("SELECT COUNT(*) AS total FROM matriculas WHERE id_grado = ? AND estado_matricula = 'Activa'", [actual.id_grado]);
             if (!tieneCupoDisponible(conteo.total, grado.cupo_maximo)) {
                 return res.status(400).json({ error: 'Regla de negocio: El grado ha alcanzado su cupo máximo.' });
             }
