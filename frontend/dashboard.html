@@ -6,6 +6,8 @@
     <title>Panel Principal - Sistema Escolar</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body class="bg-light">
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary px-3">
@@ -45,53 +47,74 @@
         </div>
 
         <div id="panelSecretaria" class="d-none">
-            <ul class="nav nav-tabs mb-3" role="tablist">
+            <ul class="nav nav-tabs mb-3 flex-nowrap overflow-auto" role="tablist">
                 <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabEstudiantes">1. Estudiantes (CRUD)</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMatriculas">2. Matrículas</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPagos">3. Caja y Pagos</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabUsuarios">4. Usuarios</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAcademico">5. Grados y Materias</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabReportes" onclick="cargarTodosLosReportes()">6. Reportes y Consultas</button></li>
             </ul>
 
             <div class="tab-content bg-white p-4 rounded shadow-sm">
                 <div class="tab-pane fade show active" id="tabEstudiantes">
                     <h5>Registro de Estudiantes</h5>
                     <form id="formEstudiante" class="row g-2 mb-4">
+                        <input type="hidden" id="estId">
                         <div class="col-md-3"><input type="text" id="estIdentidad" class="form-control" placeholder="Identidad (0801-...)" required></div>
                         <div class="col-md-3"><input type="text" id="estNombres" class="form-control" placeholder="Nombres" required></div>
                         <div class="col-md-3"><input type="text" id="estApellidos" class="form-control" placeholder="Apellidos" required></div>
                         <div class="col-md-3"><input type="date" id="estFecha" class="form-control" required></div>
                         <div class="col-md-4"><input type="text" id="estEncargado" class="form-control" placeholder="Nombre del Encargado" required></div>
                         <div class="col-md-4"><input type="text" id="estTelefono" class="form-control" placeholder="Teléfono" required></div>
-                        <div class="col-md-4"><button type="submit" class="btn btn-primary w-100">Guardar Estudiante</button></div>
+                        <div class="col-md-4 d-flex gap-2">
+                            <button type="submit" id="btnGuardarEst" class="btn btn-primary w-100">Guardar Estudiante</button>
+                            <button type="button" id="btnCancelarEst" onclick="cancelarEdicionEst()" class="btn btn-secondary d-none">Cancelar</button>
+                        </div>
                     </form>
                     <button onclick="exportarExcel('tablaEstudiantes', 'Estudiantes')" class="btn btn-sm btn-success mb-2">Exportar Excel</button>
-                    <table class="table table-bordered table-sm" id="tablaEstudiantes">
-                        <thead class="table-light"><tr><th>Identidad</th><th>Nombre Completo</th><th>Encargado</th><th>Teléfono</th><th>Acción</th></tr></thead>
-                        <tbody></tbody>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm" id="tablaEstudiantes">
+                            <thead class="table-light"><tr><th>Identidad</th><th>Nombre Completo</th><th>Encargado</th><th>Teléfono</th><th>Acciones</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div class="tab-pane fade" id="tabMatriculas">
                     <h5>Procesar Nueva Matrícula</h5>
                     <form id="formMatricula" class="row g-2 mb-4">
+                        <input type="hidden" id="matId">
                         <div class="col-md-4"><select id="matEstudiante" class="form-select" required></select></div>
-                        <div class="col-md-4"><select id="matGrado" class="form-select" required></select></div>
-                        <div class="col-md-2"><input type="number" id="matMonto" class="form-control" placeholder="Monto (L)" value="1500" required></div>
-                        <div class="col-md-2"><button type="submit" class="btn btn-success w-100">Matricular</button></div>
+                        <div class="col-md-3"><select id="matGrado" class="form-select" required></select></div>
+                        <div class="col-md-2"><input type="number" id="matMonto" class="form-control" placeholder="Monto (L)" value="1500" min="1" step="0.01" required></div>
+                        <div class="col-md-2 d-none" id="wrapMatEstado">
+                            <select id="matEstado" class="form-select">
+                                <option value="Activa">Activa</option>
+                                <option value="Retirada">Retirada</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 d-flex gap-2">
+                            <button type="submit" id="btnGuardarMat" class="btn btn-success w-100">Matricular</button>
+                            <button type="button" id="btnCancelarMat" onclick="cancelarEdicionMat()" class="btn btn-secondary d-none">Cancelar</button>
+                        </div>
                     </form>
                     <button onclick="exportarExcel('tablaMatriculas', 'Reporte_Matriculas')" class="btn btn-sm btn-success mb-2">Exportar Excel</button>
-                    <table class="table table-bordered table-sm" id="tablaMatriculas">
-                        <thead class="table-light"><tr><th>ID</th><th>Identidad</th><th>Estudiante</th><th>Grado</th><th>Fecha</th><th>Estado</th></tr></thead>
-                        <tbody></tbody>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm" id="tablaMatriculas">
+                            <thead class="table-light"><tr><th>ID</th><th>Identidad</th><th>Estudiante</th><th>Grado</th><th>Monto</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div class="tab-pane fade" id="tabPagos">
                     <h5>Registro de Pagos y Mensualidades</h5>
                     <form id="formPago" class="row g-2 mb-4">
-                        <div class="col-md-4"><select id="pagoMatricula" class="form-select" required></select></div>
+                        <input type="hidden" id="pagoId">
+                        <div class="col-md-3"><select id="pagoMatricula" class="form-select" required></select></div>
                         <div class="col-md-3"><input type="text" id="pagoConcepto" class="form-control" placeholder="Concepto (Ej. Mensualidad Marzo)" required></div>
-                        <div class="col-md-2"><input type="number" id="pagoMonto" class="form-control" placeholder="Monto (L)" required></div>
+                        <div class="col-md-2"><input type="number" id="pagoMonto" class="form-control" placeholder="Monto (L)" min="1" step="0.01" required></div>
                         <div class="col-md-2">
                             <select id="pagoMetodo" class="form-select">
                                 <option value="Efectivo">Efectivo</option>
@@ -99,29 +122,174 @@
                                 <option value="Tarjeta">Tarjeta</option>
                             </select>
                         </div>
-                        <div class="col-md-1"><button type="submit" class="btn btn-primary w-100">Cobrar</button></div>
+                        <div class="col-md-2 d-flex gap-2">
+                            <button type="submit" id="btnGuardarPago" class="btn btn-primary w-100">Cobrar</button>
+                            <button type="button" id="btnCancelarPago" onclick="cancelarEdicionPago()" class="btn btn-secondary d-none">Cancelar</button>
+                        </div>
                     </form>
                     <button onclick="exportarExcel('tablaPagos', 'Reporte_Ingresos')" class="btn btn-sm btn-success mb-2">Exportar Excel</button>
-                    <table class="table table-bordered table-sm" id="tablaPagos">
-                        <thead class="table-light"><tr><th>Recibo</th><th>Estudiante</th><th>Grado</th><th>Concepto</th><th>Monto</th><th>Método</th></tr></thead>
-                        <tbody></tbody>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm" id="tablaPagos">
+                            <thead class="table-light"><tr><th>Recibo</th><th>Estudiante</th><th>Grado</th><th>Concepto</th><th>Monto</th><th>Método</th><th>Acciones</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div class="tab-pane fade" id="tabUsuarios">
-                    <h5>Registrar Nuevo Usuario del Sistema</h5>
-                    <form id="formUsuario" class="row g-2">
+                    <h5>Gestión de Usuarios del Sistema</h5>
+                    <form id="formUsuario" class="row g-2 mb-4">
+                        <input type="hidden" id="usuId">
                         <div class="col-md-3"><input type="text" id="usuNombre" class="form-control" placeholder="Nombre completo" required></div>
                         <div class="col-md-3"><input type="email" id="usuEmail" class="form-control" placeholder="Correo" required></div>
-                        <div class="col-md-2"><input type="password" id="usuPass" class="form-control" placeholder="Contraseña" required></div>
+                        <div class="col-md-2"><input type="password" id="usuPass" class="form-control" placeholder="Contraseña (mín. 6)" minlength="6" required></div>
                         <div class="col-md-2">
                             <select id="usuRol" class="form-select">
                                 <option value="1">Secretaría</option>
                                 <option value="2">Docente</option>
                             </select>
                         </div>
-                        <div class="col-md-2"><button type="submit" class="btn btn-dark w-100">Crear Usuario</button></div>
+                        <div class="col-md-2 d-flex gap-2">
+                            <button type="submit" id="btnGuardarUsu" class="btn btn-dark w-100">Crear Usuario</button>
+                            <button type="button" id="btnCancelarUsu" onclick="cancelarEdicionUsu()" class="btn btn-secondary d-none">Cancelar</button>
+                        </div>
                     </form>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm" id="tablaUsuarios">
+                            <thead class="table-light"><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="tabAcademico">
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <h5>Gestión de Grados</h5>
+                            <form id="formGrado" class="row g-2 mb-3">
+                                <input type="hidden" id="gradId">
+                                <div class="col-md-6"><input type="text" id="gradNombre" class="form-control" placeholder="Nombre (Ej. Décimo Grado)" required></div>
+                                <div class="col-md-2"><input type="text" id="gradSeccion" class="form-control" placeholder="Secc." required></div>
+                                <div class="col-md-2"><input type="number" id="gradAnio" class="form-control" value="2026" min="2000" required></div>
+                                <div class="col-md-2"><input type="number" id="gradCupo" class="form-control" placeholder="Cupo" value="35" min="1" required></div>
+                                <div class="col-12 d-flex gap-2">
+                                    <button type="submit" id="btnGuardarGrad" class="btn btn-primary btn-sm">Guardar Grado</button>
+                                    <button type="button" id="btnCancelarGrad" onclick="cancelarEdicionGrad()" class="btn btn-secondary btn-sm d-none">Cancelar</button>
+                                </div>
+                            </form>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm" id="tablaGrados">
+                                    <thead class="table-light"><tr><th>Grado</th><th>Secc.</th><th>Año</th><th>Cupo</th><th>Acciones</th></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <h5>Gestión de Materias</h5>
+                            <form id="formMateria" class="row g-2 mb-3">
+                                <input type="hidden" id="asigId">
+                                <div class="col-md-4"><input type="text" id="asigNombre" class="form-control" placeholder="Nombre Materia" required></div>
+                                <div class="col-md-4"><select id="asigGrado" class="form-select" required></select></div>
+                                <div class="col-md-4"><select id="asigDocente" class="form-select" required></select></div>
+                                <div class="col-12 d-flex gap-2">
+                                    <button type="submit" id="btnGuardarAsig" class="btn btn-primary btn-sm">Guardar Materia</button>
+                                    <button type="button" id="btnCancelarAsig" onclick="cancelarEdicionAsig()" class="btn btn-secondary btn-sm d-none">Cancelar</button>
+                                </div>
+                            </form>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm" id="tablaMaterias">
+                                    <thead class="table-light"><tr><th>Materia</th><th>Grado</th><th>Docente</th><th>Acciones</th></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="tabReportes">
+                    <div class="mb-5">
+                        <h5>Reporte 1: Consulta de Matrículas</h5>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-3"><select id="repMatGrado" class="form-select form-select-sm"></select></div>
+                            <div class="col-md-2">
+                                <select id="repMatEstado" class="form-select form-select-sm">
+                                    <option value="">Todos los estados</option>
+                                    <option value="Activa">Activa</option>
+                                    <option value="Retirada">Retirada</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3"><input type="text" id="repMatBusqueda" class="form-control form-control-sm" placeholder="Buscar estudiante o identidad..."></div>
+                            <div class="col-md-4 d-flex gap-2">
+                                <button onclick="cargarReporteMatriculas()" class="btn btn-sm btn-primary">Filtrar</button>
+                                <button onclick="exportarExcel('tablaRepMatriculas', 'Reporte_Matriculas_Filtrado')" class="btn btn-sm btn-success">Excel</button>
+                                <button onclick="exportarPDF('tablaRepMatriculas', 'Reporte de Matrículas', 'resumenRepMatriculas')" class="btn btn-sm btn-danger">PDF</button>
+                            </div>
+                        </div>
+                        <div id="resumenRepMatriculas" class="alert alert-light border py-2 small fw-semibold mb-2"></div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" id="tablaRepMatriculas">
+                                <thead class="table-light"><tr><th>ID</th><th>Identidad</th><th>Estudiante</th><th>Grado</th><th>Fecha</th><th>Monto</th><th>Estado</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="mb-5">
+                        <h5>Reporte 2: Consulta de Caja e Ingresos</h5>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-2"><input type="date" id="repPagInicio" class="form-control form-control-sm" title="Fecha inicio"></div>
+                            <div class="col-md-2"><input type="date" id="repPagFin" class="form-control form-control-sm" title="Fecha fin"></div>
+                            <div class="col-md-2">
+                                <select id="repPagMetodo" class="form-select form-select-sm">
+                                    <option value="">Todos los métodos</option>
+                                    <option value="Efectivo">Efectivo</option>
+                                    <option value="Transferencia">Transferencia</option>
+                                    <option value="Tarjeta">Tarjeta</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2"><select id="repPagGrado" class="form-select form-select-sm"></select></div>
+                            <div class="col-md-4 d-flex gap-2">
+                                <button onclick="cargarReportePagos()" class="btn btn-sm btn-primary">Filtrar</button>
+                                <button onclick="exportarExcel('tablaRepPagos', 'Reporte_Pagos_Filtrado')" class="btn btn-sm btn-success">Excel</button>
+                                <button onclick="exportarPDF('tablaRepPagos', 'Reporte de Caja e Ingresos', 'resumenRepPagos')" class="btn btn-sm btn-danger">PDF</button>
+                            </div>
+                        </div>
+                        <div id="resumenRepPagos" class="alert alert-light border py-2 small fw-semibold mb-2"></div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" id="tablaRepPagos">
+                                <thead class="table-light"><tr><th>Recibo</th><th>Fecha</th><th>Estudiante</th><th>Grado</th><th>Concepto</th><th>Método</th><th>Monto</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h5>Reporte 3: Rendimiento Académico (Calificaciones)</h5>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-3"><select id="repNotGrado" class="form-select form-select-sm"></select></div>
+                            <div class="col-md-2">
+                                <select id="repNotEstado" class="form-select form-select-sm">
+                                    <option value="">Todos</option>
+                                    <option value="Aprobado">Aprobado (>= 70)</option>
+                                    <option value="Reprobado">Reprobado (< 70)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3"><input type="text" id="repNotBusqueda" class="form-control form-control-sm" placeholder="Buscar estudiante o materia..."></div>
+                            <div class="col-md-4 d-flex gap-2">
+                                <button onclick="cargarReporteNotas()" class="btn btn-sm btn-primary">Filtrar</button>
+                                <button onclick="exportarExcel('tablaRepNotas', 'Reporte_Academico_Filtrado')" class="btn btn-sm btn-success">Excel</button>
+                                <button onclick="exportarPDF('tablaRepNotas', 'Reporte de Rendimiento Académico', 'resumenRepNotas')" class="btn btn-sm btn-danger">PDF</button>
+                            </div>
+                        </div>
+                        <div id="resumenRepNotas" class="alert alert-light border py-2 small fw-semibold mb-2"></div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" id="tablaRepNotas">
+                                <thead class="table-light"><tr><th>Estudiante</th><th>Grado</th><th>Materia</th><th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>Promedio</th><th>Estado</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -139,18 +307,22 @@
             </div>
 
             <h5 class="mt-4">Lista Oficial de Estudiantes Matriculados</h5>
-            <table class="table table-striped table-sm mb-4" id="tablaListaGrado">
-                <thead class="table-dark"><tr><th>Identidad</th><th>Apellidos</th><th>Nombres</th><th>Grado</th></tr></thead>
-                <tbody></tbody>
-            </table>
+            <div class="table-responsive">
+                <table class="table table-striped table-sm mb-4" id="tablaListaGrado">
+                    <thead class="table-dark"><tr><th>Identidad</th><th>Apellidos</th><th>Nombres</th><th>Grado</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
 
             <h5>Cuadro de Calificaciones (0 - 100)</h5>
-            <table class="table table-bordered table-sm" id="tablaNotas">
-                <thead class="table-primary">
-                    <tr><th>Estudiante</th><th>Materia</th><th>I Parcial</th><th>II Parcial</th><th>III Parcial</th><th>IV Parcial</th><th>Promedio</th><th>Guardar</th></tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm" id="tablaNotas">
+                    <thead class="table-primary">
+                        <tr><th>Estudiante</th><th>Materia</th><th>I Parcial</th><th>II Parcial</th><th>III Parcial</th><th>IV Parcial</th><th>Promedio</th><th>Guardar</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
         </div>
     </div>
 

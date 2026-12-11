@@ -10,6 +10,13 @@ const headers = {
     'Authorization': `Bearer ${token}`
 };
 
+let cacheEstudiantes = [];
+let cacheMatriculas = [];
+let cachePagos = [];
+let cacheUsuarios = [];
+let cacheGrados = [];
+let cacheMaterias = [];
+
 function cerrarSesion() {
     localStorage.clear();
     window.location.href = 'index.html';
@@ -21,9 +28,43 @@ function exportarExcel(tableId, nombreArchivo) {
     XLSX.writeFile(wb, `${nombreArchivo}_2026.xlsx`);
 }
 
+function exportarPDF(tableId, titulo, resumenId = null) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape' });
+    doc.setFontSize(14);
+    doc.text(`Sistema Escolar 2026 - ${titulo}`, 14, 15);
+    doc.setFontSize(9);
+    doc.text(`Generado: ${new Date().toLocaleString('es-HN')}`, 14, 21);
+
+    let startY = 26;
+    if (resumenId) {
+        const textoResumen = document.getElementById(resumenId)?.textContent?.trim();
+        if (textoResumen) {
+            doc.text(textoResumen, 14, 27);
+            startY = 32;
+        }
+    }
+
+    doc.autoTable({ html: `#${tableId}`, startY, styles: { fontSize: 8 } });
+    doc.save(`${titulo.replace(/\s+/g, '_')}_2026.pdf`);
+}
+
+async function enviarPeticion(url, method = 'GET', body = null) {
+    const opts = { method, headers };
+    if (body !== null) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    if (res.status === 401) {
+        cerrarSesion();
+        return { ok: false, data: { error: 'Sesión expirada.' } };
+    }
+    const data = await res.json();
+    return { ok: res.ok, data };
+}
+
 async function inicializar() {
-    const resKpi = await fetch('/api/dashboard', { headers });
-    const kpi = await resKpi.json();
+    const { ok, data: kpi } = await enviarPeticion('/api/dashboard');
+    if (!ok) return;
+
     document.getElementById('kpiEstudiantes').textContent = kpi.total_estudiantes;
     document.getElementById('kpiMatriculas').textContent = kpi.matriculas_activas;
     document.getElementById('kpiIngresos').textContent = `L ${parseFloat(kpi.ingresos_totales).toFixed(2)}`;
@@ -34,117 +75,406 @@ async function inicializar() {
         cargarDatosSecretaria();
     } else if (usuario.rol === 'Docente') {
         document.getElementById('panelDocente').classList.remove('d-none');
-        const resGrados = await fetch('/api/grados', { headers });
-        const grados = await resGrados.json();
+        const { data: grados } = await enviarPeticion('/api/grados');
         const select = document.getElementById('docenteGrado');
         select.innerHTML = grados.map(g => `<option value="${g.id_grado}">${g.nombre_grado} - Sección ${g.seccion}</option>`).join('');
-        cargarDatosDocente();
+        if (grados.length > 0) cargarDatosDocente();
     }
 }
 
 async function cargarDatosSecretaria() {
-    const est = await (await fetch('/api/estudiantes', { headers })).json();
-    document.querySelector('#tablaEstudiantes tbody').innerHTML = est.map(e => `
+    const [estRes, gradRes, matRes, pagRes, usuRes, docRes, asigRes] = await Promise.all([
+        enviarPeticion('/api/estudiantes'),
+        enviarPeticion('/api/grados'),
+        enviarPeticion('/api/matriculas'),
+        enviarPeticion('/api/pagos'),
+        enviarPeticion('/api/usuarios'),
+        enviarPeticion('/api/docentes'),
+        enviarPeticion('/api/materias')
+    ]);
+
+    cacheEstudiantes = estRes.data || [];
+    cacheGrados = gradRes.data || [];
+    cacheMatriculas = matRes.data || [];
+    cachePagos = pagRes.data || [];
+    cacheUsuarios = usuRes.data || [];
+    cacheMaterias = asigRes.data || [];
+    const docentes = docRes.data || [];
+
+    document.querySelector('#tablaEstudiantes tbody').innerHTML = cacheEstudiantes.map(e => `
         <tr>
-            <td>${e.identidad}</td><td>${e.nombres} ${e.apellidos}</td>
-            <td>${e.encargado_nombre}</td><td>${e.encargado_telefono}</td>
-            <td><button onclick="eliminarEst(${e.id_estudiante})" class="btn btn-xs btn-danger py-0">Baja</button></td>
+            <td>${e.identidad}</td>
+            <td>${e.nombres} ${e.apellidos}</td>
+            <td>${e.encargado_nombre}</td>
+            <td>${e.encargado_telefono}</td>
+            <td class="text-nowrap">
+                <button onclick="editarEst(${e.id_estudiante})" class="btn btn-sm btn-warning py-0">Editar</button>
+                <button onclick="eliminarEst(${e.id_estudiante})" class="btn btn-sm btn-danger py-0">Baja</button>
+            </td>
         </tr>`).join('');
-    document.getElementById('matEstudiante').innerHTML = est.map(e => `<option value="${e.id_estudiante}">${e.identidad} - ${e.nombres} ${e.apellidos}</option>`).join('');
+    document.getElementById('matEstudiante').innerHTML = cacheEstudiantes.map(e => `<option value="${e.id_estudiante}">${e.identidad} - ${e.nombres} ${e.apellidos}</option>`).join('');
 
-    const grados = await (await fetch('/api/grados', { headers })).json();
-    document.getElementById('matGrado').innerHTML = grados.map(g => `<option value="${g.id_grado}">${g.nombre_grado} "${g.seccion}"</option>`).join('');
+    const opcionesGrados = cacheGrados.map(g => `<option value="${g.id_grado}">${g.nombre_grado} "${g.seccion}"</option>`).join('');
+    document.getElementById('matGrado').innerHTML = opcionesGrados;
+    document.getElementById('asigGrado').innerHTML = opcionesGrados;
+    const opcionesFiltroGrado = `<option value="">Todos los grados</option>${opcionesGrados}`;
+    document.getElementById('repMatGrado').innerHTML = opcionesFiltroGrado;
+    document.getElementById('repPagGrado').innerHTML = opcionesFiltroGrado;
+    document.getElementById('repNotGrado').innerHTML = opcionesFiltroGrado;
 
-    const mats = await (await fetch('/api/matriculas', { headers })).json();
-    document.querySelector('#tablaMatriculas tbody').innerHTML = mats.map(m => `
-        <tr><td>${m.id_matricula}</td><td>${m.identidad}</td><td>${m.estudiante}</td><td>${m.nombre_grado}</td><td>${m.fecha_matricula.split('T')[0]}</td><td>${m.estado_matricula}</td></tr>`).join('');
-    document.getElementById('pagoMatricula').innerHTML = mats.map(m => `<option value="${m.id_matricula}">Mat #${m.id_matricula} - ${m.estudiante}</option>`).join('');
+    document.querySelector('#tablaGrados tbody').innerHTML = cacheGrados.map(g => `
+        <tr>
+            <td>${g.nombre_grado}</td>
+            <td>${g.seccion}</td>
+            <td>${g.anio_lectivo}</td>
+            <td>${g.cupo_maximo}</td>
+            <td class="text-nowrap">
+                <button onclick="editarGrad(${g.id_grado})" class="btn btn-sm btn-warning py-0">Editar</button>
+                <button onclick="eliminarGrad(${g.id_grado})" class="btn btn-sm btn-danger py-0">Eliminar</button>
+            </td>
+        </tr>`).join('');
 
-    const pagos = await (await fetch('/api/pagos', { headers })).json();
-    document.querySelector('#tablaPagos tbody').innerHTML = pagos.map(p => `
-        <tr><td>${p.recibo_numero}</td><td>${p.estudiante}</td><td>${p.nombre_grado}</td><td>${p.concepto}</td><td>L ${p.monto}</td><td>${p.metodo_pago}</td></tr>`).join('');
+    document.querySelector('#tablaMatriculas tbody').innerHTML = cacheMatriculas.map(m => `
+        <tr>
+            <td>${m.id_matricula}</td>
+            <td>${m.identidad}</td>
+            <td>${m.estudiante}</td>
+            <td>${m.nombre_grado} "${m.seccion}"</td>
+            <td>L ${parseFloat(m.monto_matricula).toFixed(2)}</td>
+            <td>${m.fecha_matricula.split('T')[0]}</td>
+            <td><span class="badge ${m.estado_matricula === 'Activa' ? 'bg-success' : 'bg-secondary'}">${m.estado_matricula}</span></td>
+            <td class="text-nowrap">
+                <button onclick="editarMat(${m.id_matricula})" class="btn btn-sm btn-warning py-0">Editar</button>
+                <button onclick="eliminarMat(${m.id_matricula})" class="btn btn-sm btn-danger py-0">Eliminar</button>
+            </td>
+        </tr>`).join('');
+    document.getElementById('pagoMatricula').innerHTML = cacheMatriculas
+        .filter(m => m.estado_matricula === 'Activa')
+        .map(m => `<option value="${m.id_matricula}">Mat #${m.id_matricula} - ${m.estudiante}</option>`).join('');
+
+    document.querySelector('#tablaPagos tbody').innerHTML = cachePagos.map(p => `
+        <tr>
+            <td>${p.recibo_numero}</td>
+            <td>${p.estudiante}</td>
+            <td>${p.nombre_grado}</td>
+            <td>${p.concepto}</td>
+            <td>L ${parseFloat(p.monto).toFixed(2)}</td>
+            <td>${p.metodo_pago}</td>
+            <td class="text-nowrap">
+                <button onclick="editarPago(${p.id_pago})" class="btn btn-sm btn-warning py-0">Editar</button>
+                <button onclick="eliminarPago(${p.id_pago})" class="btn btn-sm btn-danger py-0">Anular</button>
+            </td>
+        </tr>`).join('');
+
+    document.querySelector('#tablaUsuarios tbody').innerHTML = cacheUsuarios.map(u => `
+        <tr>
+            <td>${u.nombre_completo}</td>
+            <td>${u.email}</td>
+            <td>${u.nombre_rol}</td>
+            <td><span class="badge ${u.estado ? 'bg-success' : 'bg-secondary'}">${u.estado ? 'Activo' : 'Inactivo'}</span></td>
+            <td class="text-nowrap">
+                <button onclick="editarUsu(${u.id_usuario})" class="btn btn-sm btn-warning py-0">Editar</button>
+                <button onclick="eliminarUsu(${u.id_usuario})" class="btn btn-sm btn-danger py-0">Desactivar</button>
+            </td>
+        </tr>`).join('');
+
+    document.getElementById('asigDocente').innerHTML = docentes.map(d => `<option value="${d.id_usuario}">${d.nombre_completo}</option>`).join('');
+    document.querySelector('#tablaMaterias tbody').innerHTML = cacheMaterias.map(a => `
+        <tr>
+            <td>${a.nombre_materia}</td>
+            <td>${a.nombre_grado} "${a.seccion}"</td>
+            <td>${a.docente}</td>
+            <td class="text-nowrap">
+                <button onclick="editarAsig(${a.id_materia})" class="btn btn-sm btn-warning py-0">Editar</button>
+                <button onclick="eliminarAsig(${a.id_materia})" class="btn btn-sm btn-danger py-0">Eliminar</button>
+            </td>
+        </tr>`).join('');
 }
 
+// --- ESTUDIANTES ---
 document.getElementById('formEstudiante')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const res = await fetch('/api/estudiantes', {
-        method: 'POST', headers,
-        body: JSON.stringify({
-            identidad: document.getElementById('estIdentidad').value,
-            nombres: document.getElementById('estNombres').value,
-            apellidos: document.getElementById('estApellidos').value,
-            fecha_nacimiento: document.getElementById('estFecha').value,
-            encargado_nombre: document.getElementById('estEncargado').value,
-            encargado_telefono: document.getElementById('estTelefono').value
-        })
-    });
-    const data = await res.json();
+    const id = document.getElementById('estId').value;
+    const payload = {
+        identidad: document.getElementById('estIdentidad').value,
+        nombres: document.getElementById('estNombres').value,
+        apellidos: document.getElementById('estApellidos').value,
+        fecha_nacimiento: document.getElementById('estFecha').value,
+        encargado_nombre: document.getElementById('estEncargado').value,
+        encargado_telefono: document.getElementById('estTelefono').value
+    };
+    const { ok, data } = await enviarPeticion(id ? `/api/estudiantes/${id}` : '/api/estudiantes', id ? 'PUT' : 'POST', payload);
     alert(data.mensaje || data.error);
-    if (res.ok) { e.target.reset(); inicializar(); }
+    if (ok) { cancelarEdicionEst(); inicializar(); }
 });
+
+function editarEst(id) {
+    const est = cacheEstudiantes.find(e => e.id_estudiante === id);
+    if (!est) return;
+    document.getElementById('estId').value = est.id_estudiante;
+    document.getElementById('estIdentidad').value = est.identidad;
+    document.getElementById('estNombres').value = est.nombres;
+    document.getElementById('estApellidos').value = est.apellidos;
+    document.getElementById('estFecha').value = est.fecha_nacimiento.split('T')[0];
+    document.getElementById('estEncargado').value = est.encargado_nombre;
+    document.getElementById('estTelefono').value = est.encargado_telefono;
+    document.getElementById('btnGuardarEst').textContent = 'Actualizar';
+    document.getElementById('btnCancelarEst').classList.remove('d-none');
+}
+
+function cancelarEdicionEst() {
+    document.getElementById('formEstudiante').reset();
+    document.getElementById('estId').value = '';
+    document.getElementById('btnGuardarEst').textContent = 'Guardar Estudiante';
+    document.getElementById('btnCancelarEst').classList.add('d-none');
+}
 
 async function eliminarEst(id) {
     if (!confirm('¿Dar de baja al estudiante?')) return;
-    await fetch(`/api/estudiantes/${id}`, { method: 'DELETE', headers });
+    const { ok, data } = await enviarPeticion(`/api/estudiantes/${id}`, 'DELETE');
+    if (!ok) alert(data.error);
     inicializar();
 }
 
+// --- MATRICULAS ---
 document.getElementById('formMatricula')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const res = await fetch('/api/matriculas', {
-        method: 'POST', headers,
-        body: JSON.stringify({
+    const id = document.getElementById('matId').value;
+    const payload = id
+        ? {
+            monto_matricula: document.getElementById('matMonto').value,
+            estado_matricula: document.getElementById('matEstado').value
+        }
+        : {
             id_estudiante: document.getElementById('matEstudiante').value,
             id_grado: document.getElementById('matGrado').value,
             monto_matricula: document.getElementById('matMonto').value
-        })
-    });
-    const data = await res.json();
+        };
+    const { ok, data } = await enviarPeticion(id ? `/api/matriculas/${id}` : '/api/matriculas', id ? 'PUT' : 'POST', payload);
     alert(data.mensaje || data.error);
-    if (res.ok) inicializar();
+    if (ok) { cancelarEdicionMat(); inicializar(); }
 });
 
+function editarMat(id) {
+    const mat = cacheMatriculas.find(m => m.id_matricula === id);
+    if (!mat) return;
+    document.getElementById('matId').value = mat.id_matricula;
+    document.getElementById('matEstudiante').value = mat.id_estudiante;
+    document.getElementById('matGrado').value = mat.id_grado;
+    document.getElementById('matEstudiante').disabled = true;
+    document.getElementById('matGrado').disabled = true;
+    document.getElementById('matMonto').value = mat.monto_matricula;
+    document.getElementById('matEstado').value = mat.estado_matricula;
+    document.getElementById('wrapMatEstado').classList.remove('d-none');
+    document.getElementById('btnGuardarMat').textContent = 'Actualizar';
+    document.getElementById('btnCancelarMat').classList.remove('d-none');
+}
+
+function cancelarEdicionMat() {
+    document.getElementById('formMatricula').reset();
+    document.getElementById('matId').value = '';
+    document.getElementById('matEstudiante').disabled = false;
+    document.getElementById('matGrado').disabled = false;
+    document.getElementById('wrapMatEstado').classList.add('d-none');
+    document.getElementById('btnGuardarMat').textContent = 'Matricular';
+    document.getElementById('btnCancelarMat').classList.add('d-none');
+}
+
+async function eliminarMat(id) {
+    if (!confirm('¿Eliminar esta matrícula?')) return;
+    const { ok, data } = await enviarPeticion(`/api/matriculas/${id}`, 'DELETE');
+    alert(data.mensaje || data.error);
+    if (ok) inicializar();
+}
+
+// --- PAGOS ---
 document.getElementById('formPago')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const res = await fetch('/api/pagos', {
-        method: 'POST', headers,
-        body: JSON.stringify({
+    const id = document.getElementById('pagoId').value;
+    const payload = id
+        ? {
+            concepto: document.getElementById('pagoConcepto').value,
+            monto: document.getElementById('pagoMonto').value,
+            metodo_pago: document.getElementById('pagoMetodo').value
+        }
+        : {
             id_matricula: document.getElementById('pagoMatricula').value,
             concepto: document.getElementById('pagoConcepto').value,
             monto: document.getElementById('pagoMonto').value,
             metodo_pago: document.getElementById('pagoMetodo').value
-        })
-    });
-    const data = await res.json();
+        };
+    const { ok, data } = await enviarPeticion(id ? `/api/pagos/${id}` : '/api/pagos', id ? 'PUT' : 'POST', payload);
     alert(data.mensaje || data.error);
-    if (res.ok) { e.target.reset(); inicializar(); }
+    if (ok) { cancelarEdicionPago(); inicializar(); }
 });
 
+function editarPago(id) {
+    const pago = cachePagos.find(p => p.id_pago === id);
+    if (!pago) return;
+    document.getElementById('pagoId').value = pago.id_pago;
+    document.getElementById('pagoMatricula').value = pago.id_matricula;
+    document.getElementById('pagoMatricula').disabled = true;
+    document.getElementById('pagoConcepto').value = pago.concepto;
+    document.getElementById('pagoMonto').value = pago.monto;
+    document.getElementById('pagoMetodo').value = pago.metodo_pago;
+    document.getElementById('btnGuardarPago').textContent = 'Actualizar';
+    document.getElementById('btnCancelarPago').classList.remove('d-none');
+}
+
+function cancelarEdicionPago() {
+    document.getElementById('formPago').reset();
+    document.getElementById('pagoId').value = '';
+    document.getElementById('pagoMatricula').disabled = false;
+    document.getElementById('btnGuardarPago').textContent = 'Cobrar';
+    document.getElementById('btnCancelarPago').classList.add('d-none');
+}
+
+async function eliminarPago(id) {
+    if (!confirm('¿Anular este pago?')) return;
+    const { ok, data } = await enviarPeticion(`/api/pagos/${id}`, 'DELETE');
+    alert(data.mensaje || data.error);
+    if (ok) inicializar();
+}
+
+// --- USUARIOS ---
 document.getElementById('formUsuario')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const res = await fetch('/api/usuarios', {
-        method: 'POST', headers,
-        body: JSON.stringify({
-            nombre_completo: document.getElementById('usuNombre').value,
-            email: document.getElementById('usuEmail').value,
-            password: document.getElementById('usuPass').value,
-            id_rol: document.getElementById('usuRol').value
-        })
-    });
-    const data = await res.json();
+    const id = document.getElementById('usuId').value;
+    const payload = {
+        nombre_completo: document.getElementById('usuNombre').value,
+        email: document.getElementById('usuEmail').value,
+        id_rol: document.getElementById('usuRol').value
+    };
+    const pass = document.getElementById('usuPass').value;
+    if (pass) payload.password = pass;
+
+    const { ok, data } = await enviarPeticion(id ? `/api/usuarios/${id}` : '/api/usuarios', id ? 'PUT' : 'POST', payload);
     alert(data.mensaje || data.error);
-    if (res.ok) e.target.reset();
+    if (ok) { cancelarEdicionUsu(); cargarDatosSecretaria(); }
 });
 
+function editarUsu(id) {
+    const u = cacheUsuarios.find(item => item.id_usuario === id);
+    if (!u) return;
+    document.getElementById('usuId').value = u.id_usuario;
+    document.getElementById('usuNombre').value = u.nombre_completo;
+    document.getElementById('usuEmail').value = u.email;
+    document.getElementById('usuPass').value = '';
+    document.getElementById('usuPass').required = false;
+    document.getElementById('usuPass').placeholder = 'Nueva clave (opcional)';
+    document.getElementById('usuRol').value = u.id_rol;
+    document.getElementById('btnGuardarUsu').textContent = 'Actualizar';
+    document.getElementById('btnCancelarUsu').classList.remove('d-none');
+}
+
+function cancelarEdicionUsu() {
+    document.getElementById('formUsuario').reset();
+    document.getElementById('usuId').value = '';
+    document.getElementById('usuPass').required = true;
+    document.getElementById('usuPass').placeholder = 'Contraseña (mín. 6)';
+    document.getElementById('btnGuardarUsu').textContent = 'Crear Usuario';
+    document.getElementById('btnCancelarUsu').classList.add('d-none');
+}
+
+async function eliminarUsu(id) {
+    if (!confirm('¿Desactivar este usuario?')) return;
+    const { ok, data } = await enviarPeticion(`/api/usuarios/${id}`, 'DELETE');
+    alert(data.mensaje || data.error);
+    if (ok) cargarDatosSecretaria();
+}
+
+// --- GRADOS ---
+document.getElementById('formGrado')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('gradId').value;
+    const payload = {
+        nombre_grado: document.getElementById('gradNombre').value,
+        seccion: document.getElementById('gradSeccion').value,
+        anio_lectivo: document.getElementById('gradAnio').value,
+        cupo_maximo: document.getElementById('gradCupo').value
+    };
+    const { ok, data } = await enviarPeticion(id ? `/api/grados/${id}` : '/api/grados', id ? 'PUT' : 'POST', payload);
+    alert(data.mensaje || data.error);
+    if (ok) { cancelarEdicionGrad(); cargarDatosSecretaria(); }
+});
+
+function editarGrad(id) {
+    const g = cacheGrados.find(item => item.id_grado === id);
+    if (!g) return;
+    document.getElementById('gradId').value = g.id_grado;
+    document.getElementById('gradNombre').value = g.nombre_grado;
+    document.getElementById('gradSeccion').value = g.seccion;
+    document.getElementById('gradAnio').value = g.anio_lectivo;
+    document.getElementById('gradCupo').value = g.cupo_maximo;
+    document.getElementById('btnGuardarGrad').textContent = 'Actualizar Grado';
+    document.getElementById('btnCancelarGrad').classList.remove('d-none');
+}
+
+function cancelarEdicionGrad() {
+    document.getElementById('formGrado').reset();
+    document.getElementById('gradId').value = '';
+    document.getElementById('gradAnio').value = '2026';
+    document.getElementById('gradCupo').value = '35';
+    document.getElementById('btnGuardarGrad').textContent = 'Guardar Grado';
+    document.getElementById('btnCancelarGrad').classList.add('d-none');
+}
+
+async function eliminarGrad(id) {
+    if (!confirm('¿Eliminar este grado?')) return;
+    const { ok, data } = await enviarPeticion(`/api/grados/${id}`, 'DELETE');
+    alert(data.mensaje || data.error);
+    if (ok) cargarDatosSecretaria();
+}
+
+// --- MATERIAS ---
+document.getElementById('formMateria')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('asigId').value;
+    const payload = {
+        nombre_materia: document.getElementById('asigNombre').value,
+        id_grado: document.getElementById('asigGrado').value,
+        id_docente: document.getElementById('asigDocente').value
+    };
+    const { ok, data } = await enviarPeticion(id ? `/api/materias/${id}` : '/api/materias', id ? 'PUT' : 'POST', payload);
+    alert(data.mensaje || data.error);
+    if (ok) { cancelarEdicionAsig(); cargarDatosSecretaria(); }
+});
+
+function editarAsig(id) {
+    const a = cacheMaterias.find(item => item.id_materia === id);
+    if (!a) return;
+    document.getElementById('asigId').value = a.id_materia;
+    document.getElementById('asigNombre').value = a.nombre_materia;
+    document.getElementById('asigGrado').value = a.id_grado;
+    document.getElementById('asigDocente').value = a.id_docente;
+    document.getElementById('btnGuardarAsig').textContent = 'Actualizar Materia';
+    document.getElementById('btnCancelarAsig').classList.remove('d-none');
+}
+
+function cancelarEdicionAsig() {
+    document.getElementById('formMateria').reset();
+    document.getElementById('asigId').value = '';
+    document.getElementById('btnGuardarAsig').textContent = 'Guardar Materia';
+    document.getElementById('btnCancelarAsig').classList.add('d-none');
+}
+
+async function eliminarAsig(id) {
+    if (!confirm('¿Eliminar esta materia?')) return;
+    const { ok, data } = await enviarPeticion(`/api/materias/${id}`, 'DELETE');
+    alert(data.mensaje || data.error);
+    if (ok) cargarDatosSecretaria();
+}
+
+// --- DOCENTE ---
 async function cargarDatosDocente() {
     const idGrado = document.getElementById('docenteGrado').value;
 
-    const lista = await (await fetch(`/api/docente/lista/${idGrado}`, { headers })).json();
-    document.querySelector('#tablaListaGrado tbody').innerHTML = lista.map(l => `
+    const { data: lista } = await enviarPeticion(`/api/docente/lista/${idGrado}`);
+    document.querySelector('#tablaListaGrado tbody').innerHTML = (lista || []).map(l => `
         <tr><td>${l.identidad}</td><td>${l.apellidos}</td><td>${l.nombres}</td><td>${l.nombre_grado} "${l.seccion}"</td></tr>`).join('');
 
-    const notas = await (await fetch(`/api/docente/notas/${idGrado}`, { headers })).json();
-    document.querySelector('#tablaNotas tbody').innerHTML = notas.map(n => `
+    const { data: notas } = await enviarPeticion(`/api/docente/notas/${idGrado}`);
+    document.querySelector('#tablaNotas tbody').innerHTML = (notas || []).map(n => `
         <tr>
             <td>${n.estudiante}</td><td>${n.nombre_materia}</td>
             <td><input type="number" id="p1_${n.id_nota}" class="form-control form-control-sm" value="${n.parcial_1}" min="0" max="100"></td>
@@ -157,18 +487,77 @@ async function cargarDatosDocente() {
 }
 
 async function guardarNota(idNota) {
-    const res = await fetch(`/api/docente/notas/${idNota}`, {
-        method: 'PUT', headers,
-        body: JSON.stringify({
-            parcial_1: document.getElementById(`p1_${idNota}`).value,
-            parcial_2: document.getElementById(`p2_${idNota}`).value,
-            parcial_3: document.getElementById(`p3_${idNota}`).value,
-            parcial_4: document.getElementById(`p4_${idNota}`).value
-        })
+    const { ok, data } = await enviarPeticion(`/api/docente/notas/${idNota}`, 'PUT', {
+        parcial_1: document.getElementById(`p1_${idNota}`).value,
+        parcial_2: document.getElementById(`p2_${idNota}`).value,
+        parcial_3: document.getElementById(`p3_${idNota}`).value,
+        parcial_4: document.getElementById(`p4_${idNota}`).value
     });
-    const data = await res.json();
     alert(data.mensaje || data.error);
-    if (res.ok) { cargarDatosDocente(); inicializar(); }
+    if (ok) { cargarDatosDocente(); inicializar(); }
+}
+
+// --- REPORTES CON FILTROS ---
+function cargarTodosLosReportes() {
+    cargarReporteMatriculas();
+    cargarReportePagos();
+    cargarReporteNotas();
+}
+
+async function cargarReporteMatriculas() {
+    const params = new URLSearchParams({
+        id_grado: document.getElementById('repMatGrado').value,
+        estado: document.getElementById('repMatEstado').value,
+        busqueda: document.getElementById('repMatBusqueda').value
+    });
+    const { ok, data } = await enviarPeticion(`/api/reportes/matriculas?${params}`);
+    if (!ok) return;
+    document.getElementById('resumenRepMatriculas').textContent =
+        `Total: ${data.resumen.total_registros} | Activas: ${data.resumen.activas} | Retiradas: ${data.resumen.retiradas} | Total recaudado: L ${data.resumen.total_monto.toFixed(2)}`;
+    document.querySelector('#tablaRepMatriculas tbody').innerHTML = data.datos.map(r => `
+        <tr>
+            <td>${r.id_matricula}</td><td>${r.identidad}</td><td>${r.estudiante}</td>
+            <td>${r.nombre_grado} "${r.seccion}"</td><td>${r.fecha_matricula.split('T')[0]}</td>
+            <td>L ${parseFloat(r.monto_matricula).toFixed(2)}</td><td>${r.estado_matricula}</td>
+        </tr>`).join('');
+}
+
+async function cargarReportePagos() {
+    const params = new URLSearchParams({
+        fecha_inicio: document.getElementById('repPagInicio').value,
+        fecha_fin: document.getElementById('repPagFin').value,
+        metodo_pago: document.getElementById('repPagMetodo').value,
+        id_grado: document.getElementById('repPagGrado').value
+    });
+    const { ok, data } = await enviarPeticion(`/api/reportes/pagos?${params}`);
+    if (!ok) return;
+    document.getElementById('resumenRepPagos').textContent =
+        `Recibos encontrados: ${data.resumen.total_recibos} | Total ingresos filtrados: L ${data.resumen.total_ingresos.toFixed(2)}`;
+    document.querySelector('#tablaRepPagos tbody').innerHTML = data.datos.map(r => `
+        <tr>
+            <td>${r.recibo_numero}</td><td>${r.fecha}</td><td>${r.estudiante}</td>
+            <td>${r.nombre_grado} "${r.seccion}"</td><td>${r.concepto}</td>
+            <td>${r.metodo_pago}</td><td>L ${parseFloat(r.monto).toFixed(2)}</td>
+        </tr>`).join('');
+}
+
+async function cargarReporteNotas() {
+    const params = new URLSearchParams({
+        id_grado: document.getElementById('repNotGrado').value,
+        estado_academico: document.getElementById('repNotEstado').value,
+        busqueda: document.getElementById('repNotBusqueda').value
+    });
+    const { ok, data } = await enviarPeticion(`/api/reportes/notas?${params}`);
+    if (!ok) return;
+    document.getElementById('resumenRepNotas').textContent =
+        `Registros: ${data.resumen.total_registros} | Aprobados: ${data.resumen.aprobados} | Reprobados: ${data.resumen.reprobados} | Promedio general: ${data.resumen.promedio_general}%`;
+    document.querySelector('#tablaRepNotas tbody').innerHTML = data.datos.map(r => `
+        <tr>
+            <td>${r.estudiante}</td><td>${r.nombre_grado} "${r.seccion}"</td><td>${r.nombre_materia}</td>
+            <td>${r.parcial_1}</td><td>${r.parcial_2}</td><td>${r.parcial_3}</td><td>${r.parcial_4}</td>
+            <td class="fw-bold">${parseFloat(r.promedio_final).toFixed(2)}</td>
+            <td><span class="badge ${r.estado_academico === 'Aprobado' ? 'bg-success' : 'bg-danger'}">${r.estado_academico}</span></td>
+        </tr>`).join('');
 }
 
 inicializar();

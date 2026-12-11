@@ -1,15 +1,173 @@
 const db = require('../config/db');
 
 exports.obtenerDashboard = async (req, res) => {
-    const [[estudiantes]] = await db.query('SELECT COUNT(*) AS total FROM estudiantes WHERE estado = 1');
-    const [[matriculas]] = await db.query('SELECT COUNT(*) AS total FROM matriculas WHERE estado_matricula = "Activa"');
-    const [[ingresos]] = await db.query('SELECT IFNULL(SUM(monto), 0) AS total FROM pagos');
-    const [[promedioGeneral]] = await db.query('SELECT IFNULL(ROUND(AVG(promedio_final), 2), 0) AS promedio FROM notas');
+    try {
+        const [[estudiantes]] = await db.query('SELECT COUNT(*) AS total FROM estudiantes WHERE estado = 1');
+        const [[matriculas]] = await db.query('SELECT COUNT(*) AS total FROM matriculas WHERE estado_matricula = "Activa"');
+        const [[ingresos]] = await db.query('SELECT IFNULL(SUM(monto), 0) AS total FROM pagos');
+        const [[promedioGeneral]] = await db.query('SELECT IFNULL(ROUND(AVG(promedio_final), 2), 0) AS promedio FROM notas');
 
-    res.json({
-        total_estudiantes: estudiantes.total,
-        matriculas_activas: matriculas.total,
-        ingresos_totales: ingresos.total,
-        promedio_academico: promedioGeneral.promedio
-    });
+        res.json({
+            total_estudiantes: estudiantes.total,
+            matriculas_activas: matriculas.total,
+            ingresos_totales: ingresos.total,
+            promedio_academico: promedioGeneral.promedio
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Error al cargar indicadores del dashboard.' });
+    }
+};
+
+exports.reporteMatriculas = async (req, res) => {
+    const { id_grado, estado, busqueda } = req.query;
+    const condiciones = [];
+    const params = [];
+
+    if (id_grado) {
+        condiciones.push('m.id_grado = ?');
+        params.push(id_grado);
+    }
+    if (estado) {
+        condiciones.push('m.estado_matricula = ?');
+        params.push(estado);
+    }
+    if (busqueda?.trim()) {
+        condiciones.push('(e.identidad LIKE ? OR CONCAT(e.nombres, " ", e.apellidos) LIKE ?)');
+        const term = `%${busqueda.trim()}%`;
+        params.push(term, term);
+    }
+
+    const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
+    try {
+        const [rows] = await db.query(`
+            SELECT m.id_matricula, e.identidad, CONCAT(e.nombres, ' ', e.apellidos) AS estudiante,
+                   g.nombre_grado, g.seccion, m.fecha_matricula, m.monto_matricula, m.estado_matricula
+            FROM matriculas m
+            JOIN estudiantes e ON m.id_estudiante = e.id_estudiante
+            JOIN grados g ON m.id_grado = g.id_grado
+            ${where}
+            ORDER BY m.fecha_matricula DESC, m.id_matricula DESC
+        `, params);
+
+        const totalMonto = rows.reduce((sum, r) => sum + Number(r.monto_matricula || 0), 0);
+        const activas = rows.filter(r => r.estado_matricula === 'Activa').length;
+
+        res.json({
+            datos: rows,
+            resumen: {
+                total_registros: rows.length,
+                activas,
+                retiradas: rows.length - activas,
+                total_monto: Number(totalMonto.toFixed(2))
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Error al generar reporte de matrículas.' });
+    }
+};
+
+exports.reportePagos = async (req, res) => {
+    const { fecha_inicio, fecha_fin, metodo_pago, id_grado } = req.query;
+    const condiciones = [];
+    const params = [];
+
+    if (fecha_inicio) {
+        condiciones.push('DATE(p.fecha_pago) >= ?');
+        params.push(fecha_inicio);
+    }
+    if (fecha_fin) {
+        condiciones.push('DATE(p.fecha_pago) <= ?');
+        params.push(fecha_fin);
+    }
+    if (metodo_pago) {
+        condiciones.push('p.metodo_pago = ?');
+        params.push(metodo_pago);
+    }
+    if (id_grado) {
+        condiciones.push('m.id_grado = ?');
+        params.push(id_grado);
+    }
+
+    const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
+    try {
+        const [rows] = await db.query(`
+            SELECT p.id_pago, p.recibo_numero, DATE_FORMAT(p.fecha_pago, '%Y-%m-%d') AS fecha,
+                   CONCAT(e.nombres, ' ', e.apellidos) AS estudiante,
+                   g.nombre_grado, g.seccion, p.concepto, p.monto, p.metodo_pago
+            FROM pagos p
+            JOIN matriculas m ON p.id_matricula = m.id_matricula
+            JOIN estudiantes e ON m.id_estudiante = e.id_estudiante
+            JOIN grados g ON m.id_grado = g.id_grado
+            ${where}
+            ORDER BY p.fecha_pago DESC, p.id_pago DESC
+        `, params);
+
+        const totalIngresos = rows.reduce((sum, r) => sum + Number(r.monto || 0), 0);
+
+        res.json({
+            datos: rows,
+            resumen: {
+                total_recibos: rows.length,
+                total_ingresos: Number(totalIngresos.toFixed(2))
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Error al generar reporte de pagos.' });
+    }
+};
+
+exports.reporteNotas = async (req, res) => {
+    const { id_grado, estado_academico, busqueda } = req.query;
+    const condiciones = ['m.estado_matricula = "Activa"'];
+    const params = [];
+
+    if (id_grado) {
+        condiciones.push('m.id_grado = ?');
+        params.push(id_grado);
+    }
+    if (estado_academico === 'Aprobado') {
+        condiciones.push('n.promedio_final >= 70');
+    } else if (estado_academico === 'Reprobado') {
+        condiciones.push('n.promedio_final < 70');
+    }
+    if (busqueda?.trim()) {
+        condiciones.push('(CONCAT(e.nombres, " ", e.apellidos) LIKE ? OR mat.nombre_materia LIKE ?)');
+        const term = `%${busqueda.trim()}%`;
+        params.push(term, term);
+    }
+
+    const where = `WHERE ${condiciones.join(' AND ')}`;
+    try {
+        const [rows] = await db.query(`
+            SELECT n.id_nota, e.identidad, CONCAT(e.nombres, ' ', e.apellidos) AS estudiante,
+                   g.nombre_grado, g.seccion, mat.nombre_materia,
+                   n.parcial_1, n.parcial_2, n.parcial_3, n.parcial_4, n.promedio_final,
+                   IF(n.promedio_final >= 70, 'Aprobado', 'Reprobado') AS estado_academico
+            FROM notas n
+            JOIN matriculas m ON n.id_matricula = m.id_matricula
+            JOIN estudiantes e ON m.id_estudiante = e.id_estudiante
+            JOIN grados g ON m.id_grado = g.id_grado
+            JOIN materias mat ON n.id_materia = mat.id_materia
+            ${where}
+            ORDER BY g.nombre_grado ASC, estudiante ASC, mat.nombre_materia ASC
+        `, params);
+
+        const total = rows.length;
+        const aprobados = rows.filter(r => Number(r.promedio_final) >= 70).length;
+        const promedioGeneral = total > 0
+            ? Number((rows.reduce((sum, r) => sum + Number(r.promedio_final || 0), 0) / total).toFixed(2))
+            : 0;
+
+        res.json({
+            datos: rows,
+            resumen: {
+                total_registros: total,
+                aprobados,
+                reprobados: total - aprobados,
+                promedio_general: promedioGeneral
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Error al generar reporte académico.' });
+    }
 };
