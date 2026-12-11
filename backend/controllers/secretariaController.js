@@ -3,7 +3,9 @@ const {
     ESTADOS_MATRICULA_VALIDOS,
     validarCamposEstudiante,
     tieneCupoDisponible,
-    validarPago
+    validarPago,
+    validarGrado,
+    validarMateria
 } = require('../utils/validaciones');
 
 exports.listarEstudiantes = async (req, res) => {
@@ -234,12 +236,12 @@ exports.listarGrados = async (req, res) => {
 };
 
 exports.crearGrado = async (req, res) => {
+    const errorVal = validarGrado(req.body);
+    if (errorVal) return res.status(400).json({ error: errorVal });
+
     const { nombre_grado, seccion, anio_lectivo, cupo_maximo } = req.body;
     const anio = Number(anio_lectivo);
     const cupo = Number(cupo_maximo);
-    if (!nombre_grado?.trim() || !seccion?.trim() || !Number.isInteger(anio) || anio < 2000 || !Number.isInteger(cupo) || cupo <= 0) {
-        return res.status(400).json({ error: 'Nombre de grado, sección, año lectivo (>= 2000) y cupo máximo (> 0) son obligatorios.' });
-    }
     try {
         await db.query(
             'INSERT INTO grados (nombre_grado, seccion, anio_lectivo, cupo_maximo) VALUES (?, ?, ?, ?)',
@@ -252,12 +254,12 @@ exports.crearGrado = async (req, res) => {
 };
 
 exports.actualizarGrado = async (req, res) => {
+    const errorVal = validarGrado(req.body);
+    if (errorVal) return res.status(400).json({ error: errorVal });
+
     const { nombre_grado, seccion, anio_lectivo, cupo_maximo } = req.body;
     const anio = Number(anio_lectivo);
     const cupo = Number(cupo_maximo);
-    if (!nombre_grado?.trim() || !seccion?.trim() || !Number.isInteger(anio) || anio < 2000 || !Number.isInteger(cupo) || cupo <= 0) {
-        return res.status(400).json({ error: 'Datos del grado inválidos.' });
-    }
     try {
         const [result] = await db.query(
             'UPDATE grados SET nombre_grado = ?, seccion = ?, anio_lectivo = ?, cupo_maximo = ? WHERE id_grado = ?',
@@ -302,10 +304,10 @@ exports.listarMaterias = async (req, res) => {
 };
 
 exports.crearMateria = async (req, res) => {
+    const errorVal = validarMateria(req.body);
+    if (errorVal) return res.status(400).json({ error: errorVal });
+
     const { nombre_materia, id_grado, id_docente } = req.body;
-    if (!nombre_materia?.trim() || !id_grado || !id_docente) {
-        return res.status(400).json({ error: 'Nombre de materia, grado y docente son obligatorios.' });
-    }
     try {
         const [result] = await db.query(
             'INSERT INTO materias (nombre_materia, id_grado, id_docente) VALUES (?, ?, ?)',
@@ -323,10 +325,10 @@ exports.crearMateria = async (req, res) => {
 };
 
 exports.actualizarMateria = async (req, res) => {
+    const errorVal = validarMateria(req.body);
+    if (errorVal) return res.status(400).json({ error: errorVal });
+
     const { nombre_materia, id_grado, id_docente } = req.body;
-    if (!nombre_materia?.trim() || !id_grado || !id_docente) {
-        return res.status(400).json({ error: 'Nombre de materia, grado y docente son obligatorios.' });
-    }
     try {
         const [result] = await db.query(
             'UPDATE materias SET nombre_materia = ?, id_grado = ?, id_docente = ? WHERE id_materia = ?',

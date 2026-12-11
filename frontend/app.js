@@ -191,18 +191,45 @@ async function cargarDatosSecretaria() {
         </tr>`).join('');
 }
 
+// --- VALIDACIONES EN TIEMPO REAL ---
+const REGEX_SOLO_LETRAS = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s]{2,60}$/;
+const REGEX_IDENTIDAD = /^\d{13}$/;
+const REGEX_TELEFONO = /^\d{8}$/;
+const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const REGEX_SECCION = /^[A-Za-z]{1,5}$/;
+
+document.getElementById('estFecha')?.setAttribute('max', new Date().toISOString().split('T')[0]);
+document.getElementById('estIdentidad')?.addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 13);
+});
+document.getElementById('estTelefono')?.addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 8);
+});
+['estNombres', 'estApellidos', 'estEncargado', 'usuNombre'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñÜü\s]/g, '');
+    });
+});
+document.getElementById('gradSeccion')?.addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 5);
+});
+
 // --- ESTUDIANTES ---
 document.getElementById('formEstudiante')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('estId').value;
     const payload = {
-        identidad: document.getElementById('estIdentidad').value,
-        nombres: document.getElementById('estNombres').value,
-        apellidos: document.getElementById('estApellidos').value,
+        identidad: document.getElementById('estIdentidad').value.trim(),
+        nombres: document.getElementById('estNombres').value.trim(),
+        apellidos: document.getElementById('estApellidos').value.trim(),
         fecha_nacimiento: document.getElementById('estFecha').value,
-        encargado_nombre: document.getElementById('estEncargado').value,
-        encargado_telefono: document.getElementById('estTelefono').value
+        encargado_nombre: document.getElementById('estEncargado').value.trim(),
+        encargado_telefono: document.getElementById('estTelefono').value.trim()
     };
+    if (!REGEX_IDENTIDAD.test(payload.identidad)) return alert('La identidad debe tener exactamente 13 dígitos numéricos.');
+    if (!REGEX_SOLO_LETRAS.test(payload.nombres) || !REGEX_SOLO_LETRAS.test(payload.apellidos)) return alert('Nombres y apellidos solo deben contener letras y espacios.');
+    if (!REGEX_SOLO_LETRAS.test(payload.encargado_nombre)) return alert('El nombre del encargado solo debe contener letras y espacios.');
+    if (!REGEX_TELEFONO.test(payload.encargado_telefono)) return alert('El teléfono debe tener exactamente 8 dígitos numéricos.');
     const { ok, data } = await enviarPeticion(id ? `/api/estudiantes/${id}` : '/api/estudiantes', id ? 'PUT' : 'POST', payload);
     alert(data.mensaje || data.error);
     if (ok) { cancelarEdicionEst(); inicializar(); }
@@ -240,6 +267,8 @@ async function eliminarEst(id) {
 document.getElementById('formMatricula')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('matId').value;
+    const monto = Number(document.getElementById('matMonto').value);
+    if (!Number.isFinite(monto) || monto <= 0) return alert('El monto de matrícula debe ser mayor a 0.');
     const payload = id
         ? {
             monto_matricula: document.getElementById('matMonto').value,
@@ -291,6 +320,10 @@ async function eliminarMat(id) {
 document.getElementById('formPago')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('pagoId').value;
+    const concepto = document.getElementById('pagoConcepto').value.trim();
+    const monto = Number(document.getElementById('pagoMonto').value);
+    if (concepto.length < 3) return alert('El concepto debe tener al menos 3 caracteres.');
+    if (!Number.isFinite(monto) || monto <= 0) return alert('El monto del pago debe ser mayor a 0.');
     const payload = id
         ? {
             concepto: document.getElementById('pagoConcepto').value,
@@ -341,11 +374,14 @@ document.getElementById('formUsuario')?.addEventListener('submit', async (e) => 
     e.preventDefault();
     const id = document.getElementById('usuId').value;
     const payload = {
-        nombre_completo: document.getElementById('usuNombre').value,
-        email: document.getElementById('usuEmail').value,
+        nombre_completo: document.getElementById('usuNombre').value.trim(),
+        email: document.getElementById('usuEmail').value.trim(),
         id_rol: document.getElementById('usuRol').value
     };
     const pass = document.getElementById('usuPass').value;
+    if (!REGEX_SOLO_LETRAS.test(payload.nombre_completo)) return alert('El nombre completo solo debe contener letras y espacios.');
+    if (!REGEX_EMAIL.test(payload.email)) return alert('Ingrese un correo electrónico válido.');
+    if ((!id || pass) && pass.length < 6) return alert('La contraseña debe tener al menos 6 caracteres.');
     if (pass) payload.password = pass;
 
     const { ok, data } = await enviarPeticion(id ? `/api/usuarios/${id}` : '/api/usuarios', id ? 'PUT' : 'POST', payload);
@@ -388,11 +424,15 @@ document.getElementById('formGrado')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('gradId').value;
     const payload = {
-        nombre_grado: document.getElementById('gradNombre').value,
-        seccion: document.getElementById('gradSeccion').value,
+        nombre_grado: document.getElementById('gradNombre').value.trim(),
+        seccion: document.getElementById('gradSeccion').value.trim(),
         anio_lectivo: document.getElementById('gradAnio').value,
         cupo_maximo: document.getElementById('gradCupo').value
     };
+    if (payload.nombre_grado.length < 2) return alert('El nombre del grado debe tener al menos 2 caracteres.');
+    if (!REGEX_SECCION.test(payload.seccion)) return alert('La sección solo debe contener letras (ej. A, B).');
+    if (Number(payload.anio_lectivo) < 2000 || Number(payload.anio_lectivo) > 2100) return alert('El año lectivo debe estar entre 2000 y 2100.');
+    if (Number(payload.cupo_maximo) < 1 || Number(payload.cupo_maximo) > 200) return alert('El cupo debe estar entre 1 y 200.');
     const { ok, data } = await enviarPeticion(id ? `/api/grados/${id}` : '/api/grados', id ? 'PUT' : 'POST', payload);
     alert(data.mensaje || data.error);
     if (ok) { cancelarEdicionGrad(); cargarDatosSecretaria(); }
@@ -431,10 +471,11 @@ document.getElementById('formMateria')?.addEventListener('submit', async (e) => 
     e.preventDefault();
     const id = document.getElementById('asigId').value;
     const payload = {
-        nombre_materia: document.getElementById('asigNombre').value,
+        nombre_materia: document.getElementById('asigNombre').value.trim(),
         id_grado: document.getElementById('asigGrado').value,
         id_docente: document.getElementById('asigDocente').value
     };
+    if (payload.nombre_materia.length < 2) return alert('El nombre de la materia debe tener al menos 2 caracteres.');
     const { ok, data } = await enviarPeticion(id ? `/api/materias/${id}` : '/api/materias', id ? 'PUT' : 'POST', payload);
     alert(data.mensaje || data.error);
     if (ok) { cancelarEdicionAsig(); cargarDatosSecretaria(); }

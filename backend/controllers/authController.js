@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const { validarUsuario } = require('../utils/validaciones');
 
 exports.login = async (req, res) => {
     const { email, password } = req.body;
@@ -62,13 +63,10 @@ exports.listarDocentes = async (req, res) => {
 };
 
 exports.crearUsuario = async (req, res) => {
+    const errorVal = validarUsuario(req.body, true);
+    if (errorVal) return res.status(400).json({ error: errorVal });
+
     const { nombre_completo, email, password, id_rol } = req.body;
-    if (!nombre_completo?.trim() || !email?.trim() || !password || !id_rol) {
-        return res.status(400).json({ error: 'Todos los campos son obligatorios.' });
-    }
-    if (String(password).length < 6) {
-        return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
-    }
     try {
         const hash = await bcrypt.hash(password, 10);
         await db.query(
@@ -83,13 +81,10 @@ exports.crearUsuario = async (req, res) => {
 
 exports.actualizarUsuario = async (req, res) => {
     const { id } = req.params;
+    const errorVal = validarUsuario(req.body, false);
+    if (errorVal) return res.status(400).json({ error: errorVal });
+
     const { nombre_completo, email, password, id_rol, estado } = req.body;
-    if (!nombre_completo?.trim() || !email?.trim() || !id_rol) {
-        return res.status(400).json({ error: 'Nombre, correo y rol son obligatorios.' });
-    }
-    if (password && String(password).length < 6) {
-        return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
-    }
     try {
         const estadoVal = estado !== undefined ? Number(estado) : 1;
         if (password) {

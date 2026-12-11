@@ -4,23 +4,43 @@ const {
     validarCamposEstudiante,
     tieneCupoDisponible,
     validarPago,
+    validarUsuario,
+    validarGrado,
+    validarMateria,
     validarNotas,
     calcularPromedioYEstado
 } = require('../backend/utils/validaciones');
 
-test('validarCamposEstudiante acepta datos completos y rechaza faltantes', () => {
-    const ok = validarCamposEstudiante({
-        identidad: '0801-2012-00123',
+test('validarCamposEstudiante acepta datos válidos y rechaza formato incorrecto', () => {
+    const base = {
+        identidad: '0801201200123',
         nombres: 'Sofía',
         apellidos: 'Castillo',
         fecha_nacimiento: '2012-05-14',
         encargado_nombre: 'Roberto Castillo',
-        encargado_telefono: '9988-7766'
-    });
-    assert.equal(ok, null);
+        encargado_telefono: '99887766'
+    };
+    assert.equal(validarCamposEstudiante(base), null);
 
-    const err = validarCamposEstudiante({ identidad: '0801', nombres: '   ' });
-    assert.match(err, /obligatorios/i);
+    assert.match(validarCamposEstudiante({ ...base, identidad: '0801-2012-00123' }), /13 dígitos/i);
+    assert.match(validarCamposEstudiante({ ...base, identidad: '08012012' }), /13 dígitos/i);
+    assert.match(validarCamposEstudiante({ ...base, nombres: 'Sofia123' }), /letras/i);
+    assert.match(validarCamposEstudiante({ ...base, encargado_nombre: 'Roberto 99' }), /letras/i);
+    assert.match(validarCamposEstudiante({ ...base, encargado_telefono: '9988776' }), /8 dígitos/i);
+    assert.match(validarCamposEstudiante({ ...base, encargado_telefono: '9988abcd' }), /8 dígitos/i);
+    assert.match(validarCamposEstudiante({ identidad: '0801', nombres: '   ' }), /obligatorios/i);
+});
+
+test('validarUsuario, validarGrado y validarMateria validan formatos correctamente', () => {
+    assert.equal(validarUsuario({ nombre_completo: 'María López', email: 'maria@escuela.edu', password: 'secret1', id_rol: 1 }), null);
+    assert.notEqual(validarUsuario({ nombre_completo: 'María 123', email: 'maria@escuela.edu', password: 'secret1', id_rol: 1 }), null);
+    assert.notEqual(validarUsuario({ nombre_completo: 'María López', email: 'correo-malo', password: 'secret1', id_rol: 1 }), null);
+
+    assert.equal(validarGrado({ nombre_grado: 'Décimo Grado', seccion: 'A', anio_lectivo: 2026, cupo_maximo: 30 }), null);
+    assert.notEqual(validarGrado({ nombre_grado: 'Décimo Grado', seccion: '12', anio_lectivo: 2026, cupo_maximo: 30 }), null);
+
+    assert.equal(validarMateria({ nombre_materia: 'Matemáticas', id_grado: 1, id_docente: 2 }), null);
+    assert.notEqual(validarMateria({ nombre_materia: 'M', id_grado: 1, id_docente: 2 }), null);
 });
 
 test('tieneCupoDisponible respeta el cupo máximo del grado', () => {
