@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { validarNotas } = require('../utils/validaciones');
 
 exports.listaPorGrado = async (req, res) => {
     const { id_grado } = req.params;
@@ -29,16 +30,19 @@ exports.obtenerNotasPorGrado = async (req, res) => {
 
 exports.guardarNotas = async (req, res) => {
     const { id_nota } = req.params;
-    const { parcial_1, parcial_2, parcial_3, parcial_4 } = req.body;
-
-    const notas = [parcial_1, parcial_2, parcial_3, parcial_4];
-    if (notas.some(n => n < 0 || n > 100)) {
-        return res.status(400).json({ error: 'Regla de negocio: Las notas deben estar entre 0 y 100.' });
+    const validacion = validarNotas([req.body.parcial_1, req.body.parcial_2, req.body.parcial_3, req.body.parcial_4]);
+    if (!validacion.valido) {
+        return res.status(400).json({ error: validacion.error });
     }
 
-    await db.query(
-        'UPDATE notas SET parcial_1 = ?, parcial_2 = ?, parcial_3 = ?, parcial_4 = ? WHERE id_nota = ?',
-        [parcial_1, parcial_2, parcial_3, parcial_4, id_nota]
-    );
-    res.json({ mensaje: 'Calificaciones actualizadas correctamente.' });
+    try {
+        const [result] = await db.query(
+            'UPDATE notas SET parcial_1 = ?, parcial_2 = ?, parcial_3 = ?, parcial_4 = ? WHERE id_nota = ?',
+            [...validacion.notas, id_nota]
+        );
+        if (result.affectedRows === 0) return res.status(404).json({ error: 'Registro de nota no encontrado.' });
+        res.json({ mensaje: 'Calificaciones actualizadas correctamente.' });
+    } catch (error) {
+        res.status(500).json({ error: 'Error al guardar calificaciones.' });
+    }
 };

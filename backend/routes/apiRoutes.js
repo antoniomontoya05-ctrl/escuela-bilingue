@@ -9,16 +9,40 @@ const rep = require('../controllers/reporteController');
 router.post('/login', auth.login);
 
 router.get('/dashboard', verificarToken, rep.obtenerDashboard);
+router.get('/reportes/matriculas', verificarToken, permitirRol('Secretaria'), rep.reporteMatriculas);
+router.get('/reportes/pagos', verificarToken, permitirRol('Secretaria'), rep.reportePagos);
+router.get('/reportes/notas', verificarToken, permitirRol('Secretaria', 'Docente'), rep.reporteNotas);
 router.get('/grados', verificarToken, sec.listarGrados);
 
+router.get('/usuarios', verificarToken, permitirRol('Secretaria'), auth.listarUsuarios);
+router.get('/docentes', verificarToken, permitirRol('Secretaria'), auth.listarDocentes);
 router.post('/usuarios', verificarToken, permitirRol('Secretaria'), auth.crearUsuario);
+router.put('/usuarios/:id', verificarToken, permitirRol('Secretaria'), auth.actualizarUsuario);
+router.delete('/usuarios/:id', verificarToken, permitirRol('Secretaria'), auth.eliminarUsuario);
+
 router.get('/estudiantes', verificarToken, permitirRol('Secretaria'), sec.listarEstudiantes);
 router.post('/estudiantes', verificarToken, permitirRol('Secretaria'), sec.crearEstudiante);
+router.put('/estudiantes/:id', verificarToken, permitirRol('Secretaria'), sec.actualizarEstudiante);
 router.delete('/estudiantes/:id', verificarToken, permitirRol('Secretaria'), sec.eliminarEstudiante);
+
 router.get('/matriculas', verificarToken, permitirRol('Secretaria'), sec.listarMatriculas);
 router.post('/matriculas', verificarToken, permitirRol('Secretaria'), sec.matricularEstudiante);
+router.put('/matriculas/:id', verificarToken, permitirRol('Secretaria'), sec.actualizarMatricula);
+router.delete('/matriculas/:id', verificarToken, permitirRol('Secretaria'), sec.eliminarMatricula);
+
 router.get('/pagos', verificarToken, permitirRol('Secretaria'), sec.listarPagos);
 router.post('/pagos', verificarToken, permitirRol('Secretaria'), sec.registrarPago);
+router.put('/pagos/:id', verificarToken, permitirRol('Secretaria'), sec.actualizarPago);
+router.delete('/pagos/:id', verificarToken, permitirRol('Secretaria'), sec.eliminarPago);
+
+router.post('/grados', verificarToken, permitirRol('Secretaria'), sec.crearGrado);
+router.put('/grados/:id', verificarToken, permitirRol('Secretaria'), sec.actualizarGrado);
+router.delete('/grados/:id', verificarToken, permitirRol('Secretaria'), sec.eliminarGrado);
+
+router.get('/materias', verificarToken, permitirRol('Secretaria'), sec.listarMaterias);
+router.post('/materias', verificarToken, permitirRol('Secretaria'), sec.crearMateria);
+router.put('/materias/:id', verificarToken, permitirRol('Secretaria'), sec.actualizarMateria);
+router.delete('/materias/:id', verificarToken, permitirRol('Secretaria'), sec.eliminarMateria);
 
 router.get('/docente/lista/:id_grado', verificarToken, permitirRol('Docente'), doc.listaPorGrado);
 router.get('/docente/notas/:id_grado', verificarToken, permitirRol('Docente'), doc.obtenerNotasPorGrado);

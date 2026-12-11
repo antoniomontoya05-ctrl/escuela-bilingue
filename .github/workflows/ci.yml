@@ -1,0 +1,56 @@
+name: CI - Pruebas Automáticas
+
+on:
+  push:
+    branches: [ main, develop, 'dev/**' ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root_ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot_ci_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Importar base de datos de prueba
+        run: |
+          mysql -h 127.0.0.1 -u root -proot_ci_password < database/escuela_db.sql
+
+      - name: Crear archivo .env para CI
+        run: |
+          cat << 'EOF' > backend/.env
+          PORT=3000
+          DB_HOST=127.0.0.1
+          DB_PORT=3306
+          DB_USER=root
+          DB_PASSWORD=root_ci_password
+          DB_NAME=escuela_db
+          JWT_SECRET=ci_secret_key_for_tests
+          EOF
+
+      - name: Ejecutar pruebas unitarias y funcionales
+        run: npm test
