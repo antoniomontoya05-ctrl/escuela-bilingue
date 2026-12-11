@@ -1,6 +1,5 @@
-CREATE DATABASE IF NOT EXISTS db_escuela CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE db_escuela ;
-db_escuela 
+CREATE DATABASE IF NOT EXISTS escuela_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE escuela_db;
 CREATE TABLE roles (
     id_rol INT AUTO_INCREMENT PRIMARY KEY,
     nombre_rol VARCHAR(50) NOT NULL UNIQUE
@@ -86,8 +85,8 @@ INSERT INTO roles (nombre_rol) VALUES ('Secretaria'), ('Docente');
 
 -- Hash bcrypt para "123456"
 INSERT INTO usuarios (nombre_completo, email, password_hash, id_rol) VALUES
-('Ana María López (Secretaría)', 'secretaria@escuela.edu', '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 1),
-('Prof. Carlos Mendoza', 'docente@escuela.edu', '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 2);
+('Ana María López (Secretaría)', 'secretaria@escuela.edu', '$2b$10$NX/.fAG2gHVq8Jrl4Z76H.3t3Kp7M4g0trOZpJEBSqQ7IC1YXBwby', 1),
+('Prof. Carlos Mendoza', 'docente@escuela.edu', '$2b$10$NX/.fAG2gHVq8Jrl4Z76H.3t3Kp7M4g0trOZpJEBSqQ7IC1YXBwby', 2);
 
 INSERT INTO grados (nombre_grado, seccion, anio_lectivo) VALUES
 ('Séptimo Grado', 'A', 2026),
@@ -97,7 +96,10 @@ INSERT INTO grados (nombre_grado, seccion, anio_lectivo) VALUES
 INSERT INTO materias (nombre_materia, id_grado, id_docente) VALUES
 ('Matemáticas', 1, 2),
 ('Ciencias Naturales', 1, 2),
-('Español', 2, 2);
+('Español', 2, 2),
+('Inglés', 2, 2),
+('Matemáticas', 3, 2),
+('Inglés', 3, 2);
 
 INSERT INTO estudiantes (identidad, nombres, apellidos, fecha_nacimiento, encargado_nombre, encargado_telefono) VALUES
 ('0801-2012-00123', 'Sofía Valentina', 'Castillo', '2012-05-14', 'Roberto Castillo', '9988-7766'),
