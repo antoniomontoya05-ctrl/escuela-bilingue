@@ -369,3 +369,164 @@ exports.eliminarMateria = async (req, res) => {
         res.status(500).json({ error: 'Error al eliminar la materia.' });
     }
 };
+
+exports.importarEstudiantes = async (req, res) => {
+    const lista = Array.isArray(req.body?.estudiantes) ? req.body.estudiantes : [];
+    if (lista.length === 0 || lista.length > 500) {
+        return res.status(400).json({ error: 'Envíe entre 1 y 500 registros de estudiantes para importar.' });
+    }
+
+    let insertados = 0;
+    let omitidos = 0;
+    const errores = [];
+
+    for (let i = 0; i < lista.length; i++) {
+        const fila = {
+            identidad: String(lista[i].identidad || '').trim(),
+            nombres: String(lista[i].nombres || '').trim(),
+            apellidos: String(lista[i].apellidos || '').trim(),
+            fecha_nacimiento: String(lista[i].fecha_nacimiento || '').trim(),
+            encargado_nombre: String(lista[i].encargado_nombre || '').trim(),
+            encargado_telefono: String(lista[i].encargado_telefono || '').trim()
+        };
+        const errVal = validarCamposEstudiante(fila);
+        if (errVal) {
+            omitidos++;
+            errores.push(`Fila ${i + 2}: ${errVal}`);
+            continue;
+        }
+        try {
+            await db.query(
+                'INSERT INTO estudiantes (identidad, nombres, apellidos, fecha_nacimiento, encargado_nombre, encargado_telefono) VALUES (?, ?, ?, ?, ?, ?)',
+                [fila.identidad, fila.nombres, fila.apellidos, fila.fecha_nacimiento, fila.encargado_nombre, fila.encargado_telefono]
+            );
+            insertados++;
+        } catch (err) {
+            omitidos++;
+            errores.push(`Fila ${i + 2} (${fila.identidad}): identidad duplicada.`);
+        }
+    }
+
+    await auditarDesdeReq(req, 'CREAR', 'estudiantes', null, `Importación Excel: ${insertados} agregados, ${omitidos} omitidos`);
+    res.json({
+        mensaje: `Importación finalizada: ${insertados} registrados, ${omitidos} omitidos.`,
+        insertados,
+        omitidos,
+        errores: errores.slice(0, 10)
+    });
+};
+
+exports.estadoCuentaMatricula = async (req, res) => {
+    const { id_matricula } = req.params;
+    try {
+        const [[mat]] = await db.query(
+            `SELECT m.id_matricula, m.monto_matricula, m.fecha_matricula, m.estado_matricula,
+                    e.identidad, CONCAT(e.nombres, ' ', e.apellidos) AS estudiante,
+                    g.nombre_grado, g.seccion, g.anio_lectivo
+             FROM matriculas m
+             JOIN estudiantes e ON m.id_estudiante = e.id_estudiante
+             JOIN grados g ON m.id_grado = g.id_grado
+             WHERE m.id_matricula = ?`,
+            [id_matricula]
+        );
+        if (!mat) return res.status(404).json({ error: 'Matrícula no encontrada.' });
+
+        const [pagos] = await db.query(
+            'SELECT id_pago, recibo_numero, concepto, monto, metodo_pago, fecha_pago FROM pagos WHERE id_matricula = ? ORDER BY fecha_pago DESC',
+            [id_matricula]
+        );
+
+        const totalPagado = pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0);
+        const mesesEscolares = ['Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre'];
+        const conceptos = pagos.map(p => (p.concepto || '').toLowerCase());
+
+        const estadoMeses = mesesEscolares.map(mes => ({
+            mes,
+            pagado: conceptos.some(c => c.includes(mes.toLowerCase()))
+        }));
+        const matriculaPagada = conceptos.some(c => c.includes('matrícula') || c.includes('matricula'));
+
+        res.json({
+            matricula: mat,
+            pagos,
+            total_pagado: Number(totalPagado.toFixed(2)),
+            matricula_pagada: matriculaPagada,
+            meses: estadoMeses
+        });
+    } catch (err) {
+        res.status(500).json({ error: 'Error al consultar el estado de cuenta.' });
+    }
+};
+
+exports.promoverGrado = async (req, res) => {
+    const { id_grado_origen, id_grado_destino, monto_matricula } = req.body;
+    const montoNum = Number(monto_matricula);
+    if (!id_grado_origen || !id_grado_destino || String(id_grado_origen) === String(id_grado_destino)) {
+        return res.status(400).json({ error: 'Seleccione un grado origen y un grado destino diferentes.' });
+    }
+    if (!Number.isFinite(montoNum) || montoNum <= 0) {
+        return res.status(400).json({ error: 'El monto de matrícula para el nuevo grado debe ser mayor a 0.' });
+    }
+
+    try {
+        const [[gradoDest]] = await db.query('SELECT id_grado, nombre_grado, seccion, cupo_maximo FROM grados WHERE id_grado = ?', [id_grado_destino]);
+        if (!gradoDest) return res.status(404).json({ error: 'Grado destino no encontrado.' });
+
+        const [alumnosOrigen] = await db.query(
+            "SELECT id_estudiante FROM matriculas WHERE id_grado = ? AND estado_matricula = 'Activa'",
+            [id_grado_origen]
+        );
+        if (alumnosOrigen.length === 0) {
+            return res.status(400).json({ error: 'No hay estudiantes activos en el grado origen.' });
+        }
+
+        const [[actualDest]] = await db.query(
+            "SELECT COUNT(*) AS total FROM matriculas WHERE id_grado = ? AND estado_matricula = 'Activa'",
+            [id_grado_destino]
+        );
+        let cuposRestantes = gradoDest.cupo_maximo - actualDest.total;
+        let promovidos = 0;
+        let omitidos = 0;
+        const hoy = new Date().toISOString().split('T')[0];
+
+        for (const row of alumnosOrigen) {
+            if (cuposRestantes <= 0) {
+                omitidos++;
+                continue;
+            }
+            const [existe] = await db.query(
+                'SELECT id_matricula FROM matriculas WHERE id_estudiante = ? AND id_grado = ?',
+                [row.id_estudiante, id_grado_destino]
+            );
+            if (existe.length > 0) {
+                omitidos++;
+                continue;
+            }
+            const [ins] = await db.query(
+                'INSERT INTO matriculas (id_estudiante, id_grado, fecha_matricula, monto_matricula) VALUES (?, ?, ?, ?)',
+                [row.id_estudiante, id_grado_destino, hoy, montoNum]
+            );
+            await db.query(
+                'INSERT IGNORE INTO notas (id_matricula, id_materia) SELECT ?, id_materia FROM materias WHERE id_grado = ?',
+                [ins.insertId, id_grado_destino]
+            );
+            promovidos++;
+            cuposRestantes--;
+        }
+
+        await auditarDesdeReq(
+            req,
+            'CREAR',
+            'matriculas',
+            Number(id_grado_destino),
+            `Promoción hacia ${gradoDest.nombre_grado} "${gradoDest.seccion}": ${promovidos} promovidos, ${omitidos} omitidos`
+        );
+        res.json({
+            mensaje: `Promoción completada: ${promovidos} estudiante(s) promovido(s), ${omitidos} omitido(s) (ya matriculados o sin cupo).`,
+            promovidos,
+            omitidos
+        });
+    } catch (err) {
+        res.status(500).json({ error: 'Error al realizar la promoción de grado.' });
+    }
+};

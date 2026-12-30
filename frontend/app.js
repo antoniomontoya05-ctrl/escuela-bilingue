@@ -117,6 +117,8 @@ async function cargarDatosSecretaria() {
     const opcionesGrados = cacheGrados.map(g => `<option value="${g.id_grado}">${g.nombre_grado} "${g.seccion}"</option>`).join('');
     document.getElementById('matGrado').innerHTML = opcionesGrados;
     document.getElementById('asigGrado').innerHTML = opcionesGrados;
+    if (document.getElementById('promOrigen')) document.getElementById('promOrigen').innerHTML = opcionesGrados;
+    if (document.getElementById('promDestino')) document.getElementById('promDestino').innerHTML = opcionesGrados;
     const opcionesFiltroGrado = `<option value="">Todos los grados</option>${opcionesGrados}`;
     document.getElementById('repMatGrado').innerHTML = opcionesFiltroGrado;
     document.getElementById('repPagGrado').innerHTML = opcionesFiltroGrado;
@@ -148,9 +150,12 @@ async function cargarDatosSecretaria() {
                 <button onclick="eliminarMat(${m.id_matricula})" class="btn btn-sm btn-danger py-0">Eliminar</button>
             </td>
         </tr>`).join('');
-    document.getElementById('pagoMatricula').innerHTML = cacheMatriculas
+    const opcionesMatActivas = cacheMatriculas
         .filter(m => m.estado_matricula === 'Activa')
-        .map(m => `<option value="${m.id_matricula}">Mat #${m.id_matricula} - ${m.estudiante}</option>`).join('');
+        .map(m => `<option value="${m.id_matricula}">Mat #${m.id_matricula} - ${m.estudiante} (${m.nombre_grado} "${m.seccion}")</option>`).join('');
+    document.getElementById('pagoMatricula').innerHTML = opcionesMatActivas;
+    if (document.getElementById('estCuentaMatricula')) document.getElementById('estCuentaMatricula').innerHTML = opcionesMatActivas;
+    if (document.getElementById('boletaMatricula')) document.getElementById('boletaMatricula').innerHTML = opcionesMatActivas;
 
     document.querySelector('#tablaPagos tbody').innerHTML = cachePagos.map(p => `
         <tr>
@@ -161,6 +166,7 @@ async function cargarDatosSecretaria() {
             <td>L ${parseFloat(p.monto).toFixed(2)}</td>
             <td>${p.metodo_pago}</td>
             <td class="text-nowrap">
+                <button onclick="generarReciboPDF(${p.id_pago})" class="btn btn-sm btn-outline-danger py-0" title="Descargar Recibo PDF">Recibo PDF</button>
                 <button onclick="editarPago(${p.id_pago})" class="btn btn-sm btn-warning py-0">Editar</button>
                 <button onclick="eliminarPago(${p.id_pago})" class="btn btn-sm btn-danger py-0">Anular</button>
             </td>
@@ -642,6 +648,193 @@ document.getElementById('formCambiarClave')?.addEventListener('submit', async (e
     e.target.reset();
     bootstrap.Modal.getInstance(document.getElementById('modalCambiarClave'))?.hide();
     alert(data.mensaje);
+});
+
+function generarReciboPDF(idPago) {
+    const p = cachePagos.find(x => x.id_pago === idPago);
+    if (!p) return alert('Pago no encontrado.');
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ format: 'a5', orientation: 'landscape' });
+
+    doc.setFillColor(15, 41, 74);
+    doc.rect(0, 0, 210, 26, 'F');
+    doc.setFillColor(197, 155, 39);
+    doc.rect(0, 26, 210, 2, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(14);
+    doc.text('SISTEMA ESCOLAR BILINGÜE', 14, 12);
+    doc.setFontSize(9);
+    doc.text('COMPROBANTE OFICIAL DE PAGO', 14, 20);
+    doc.text(`Recibo N.º: ${p.recibo_numero}`, 196, 16, { align: 'right' });
+
+    doc.setTextColor(30, 41, 59);
+    doc.setFontSize(10);
+    const fechaTxt = p.fecha_pago ? new Date(p.fecha_pago).toLocaleString() : new Date().toLocaleDateString();
+    doc.text(`Fecha de emisión: ${fechaTxt}`, 14, 40);
+    doc.text(`Estudiante: ${p.estudiante}`, 14, 50);
+    doc.text(`Grado: ${p.nombre_grado}`, 14, 60);
+    doc.text(`Concepto: ${p.concepto}`, 14, 70);
+    doc.text(`Método de pago: ${p.metodo_pago}`, 14, 80);
+
+    doc.setFillColor(243, 245, 248);
+    doc.rect(14, 88, 182, 16, 'F');
+    doc.setFontSize(12);
+    doc.text(`TOTAL PAGADO: L ${parseFloat(p.monto).toFixed(2)}`, 20, 99);
+
+    doc.setFontSize(9);
+    doc.line(14, 125, 85, 125);
+    doc.text('Firma / Sello de Caja', 30, 131);
+    doc.line(125, 125, 196, 125);
+    doc.text('Recibido Conforme', 142, 131);
+
+    doc.save(`Recibo_${p.recibo_numero}.pdf`);
+}
+
+async function consultarEstadoCuenta() {
+    const idMat = document.getElementById('estCuentaMatricula')?.value;
+    if (!idMat) return;
+    const { ok, data } = await enviarPeticion(`/api/pagos/estado-cuenta/${idMat}`);
+    if (!ok) return alert(data.error || 'No se pudo consultar el estado de cuenta.');
+
+    const cont = document.getElementById('resultadoEstadoCuenta');
+    cont.classList.remove('d-none');
+    const badgesMeses = data.meses.map(m =>
+        `<span class="badge ${m.pagado ? 'bg-success' : 'bg-secondary'} me-1 mb-1">${m.mes}: ${m.pagado ? 'Pagado' : 'Pendiente'}</span>`
+    ).join('');
+
+    cont.innerHTML = `
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+            <div>
+                <strong>${data.matricula.estudiante}</strong> (${data.matricula.identidad}) ·
+                ${data.matricula.nombre_grado} "${data.matricula.seccion}"
+            </div>
+            <div class="fw-bold text-success">Total Abonado: L ${data.total_pagado.toFixed(2)}</div>
+        </div>
+        <div class="mb-2">
+            <span class="badge ${data.matricula_pagada ? 'bg-primary' : 'bg-warning text-dark'} me-2">
+                Matrícula: ${data.matricula_pagada ? 'Pagada' : 'Sin registro'}
+            </span>
+            ${badgesMeses}
+        </div>
+        <div class="small text-muted">Pagos registrados: ${data.pagos.length}</div>
+    `;
+}
+
+async function generarBoletaPDF() {
+    const idMat = document.getElementById('boletaMatricula')?.value;
+    const mat = cacheMatriculas.find(m => String(m.id_matricula) === String(idMat));
+    if (!mat) return alert('Seleccione un estudiante matriculado.');
+
+    const params = new URLSearchParams({ id_grado: mat.id_grado, busqueda: mat.estudiante });
+    const { ok, data } = await enviarPeticion(`/api/reportes/notas?${params}`);
+    if (!ok) return alert(data.error || 'Error al obtener calificaciones.');
+
+    const notasAlumno = (data.datos || []).filter(n => n.identidad === mat.identidad);
+    if (notasAlumno.length === 0) return alert('El estudiante aún no tiene materias o notas registradas en este grado.');
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    doc.setFillColor(15, 41, 74);
+    doc.rect(0, 0, 210, 28, 'F');
+    doc.setFillColor(197, 155, 39);
+    doc.rect(0, 28, 210, 2, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(15);
+    doc.text('SISTEMA ESCOLAR BILINGÜE', 14, 13);
+    doc.setFontSize(10);
+    doc.text('BOLETA OFICIAL DE CALIFICACIONES 2026', 14, 22);
+
+    doc.setTextColor(30, 41, 59);
+    doc.setFontSize(10);
+    doc.text(`Estudiante: ${mat.estudiante}`, 14, 40);
+    doc.text(`Identidad: ${mat.identidad}`, 14, 47);
+    doc.text(`Grado y Sección: ${mat.nombre_grado} "${mat.seccion}"`, 14, 54);
+    doc.text(`Fecha de emisión: ${new Date().toLocaleDateString()}`, 145, 40);
+
+    const filas = notasAlumno.map(n => [
+        n.nombre_materia,
+        n.parcial_1,
+        n.parcial_2,
+        n.parcial_3,
+        n.parcial_4,
+        parseFloat(n.promedio_final).toFixed(2),
+        n.estado_academico
+    ]);
+
+    doc.autoTable({
+        head: [['Materia', 'I Parcial', 'II Parcial', 'III Parcial', 'IV Parcial', 'Promedio', 'Estado']],
+        body: filas,
+        startY: 62,
+        headStyles: { fillColor: [15, 41, 74] },
+        styles: { fontSize: 9 }
+    });
+
+    const promGeneral = (notasAlumno.reduce((s, n) => s + Number(n.promedio_final || 0), 0) / notasAlumno.length).toFixed(2);
+    const finalY = doc.lastAutoTable.finalY + 12;
+    doc.setFontSize(11);
+    doc.text(`Promedio General del Estudiante: ${promGeneral}%`, 14, finalY);
+
+    doc.setFontSize(9);
+    doc.line(20, finalY + 26, 85, finalY + 26);
+    doc.text('Dirección Académica', 35, finalY + 32);
+    doc.line(125, finalY + 26, 190, finalY + 26);
+    doc.text('Secretaría General', 142, finalY + 32);
+
+    doc.save(`Boleta_${mat.identidad}.pdf`);
+}
+
+function descargarPlantillaEstudiantes() {
+    const plantilla = [{
+        identidad: '0801201200999',
+        nombres: 'Lucía Fernanda',
+        apellidos: 'Mejía',
+        fecha_nacimiento: '2012-04-15',
+        encargado_nombre: 'Carlos Mejía',
+        encargado_telefono: '99887766'
+    }];
+    const ws = XLSX.utils.json_to_sheet(plantilla);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Estudiantes');
+    XLSX.writeFile(wb, 'Plantilla_Importar_Estudiantes.xlsx');
+}
+
+async function importarEstudiantesExcel(event) {
+    const archivo = event.target.files?.[0];
+    if (!archivo) return;
+    try {
+        const buffer = await archivo.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: 'array' });
+        const hoja = wb.Sheets[wb.SheetNames[0]];
+        const filas = XLSX.utils.sheet_to_json(hoja, { raw: false });
+
+        if (!filas.length) return alert('El archivo está vacío.');
+        const { ok, data } = await enviarPeticion('/api/estudiantes/importar', 'POST', { estudiantes: filas });
+        alert(data.mensaje + (data.errores?.length ? `\n\nDetalles:\n${data.errores.join('\n')}` : ''));
+        if (ok) inicializar();
+    } catch (err) {
+        alert('No se pudo leer el archivo Excel/CSV.');
+    } finally {
+        event.target.value = '';
+    }
+}
+
+document.getElementById('formPromocion')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id_grado_origen = document.getElementById('promOrigen').value;
+    const id_grado_destino = document.getElementById('promDestino').value;
+    const monto_matricula = document.getElementById('promMonto').value;
+    if (!confirm('¿Confirmar promoción de todos los estudiantes activos del grado origen al grado destino?')) return;
+
+    const { ok, data } = await enviarPeticion('/api/grados/promover', 'POST', {
+        id_grado_origen,
+        id_grado_destino,
+        monto_matricula
+    });
+    alert(data.mensaje || data.error);
+    if (ok) inicializar();
 });
 
 inicializar();

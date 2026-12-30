@@ -24,6 +24,7 @@ router.delete('/usuarios/:id', verificarToken, permitirRol('Secretaria'), auth.e
 
 router.get('/estudiantes', verificarToken, permitirRol('Secretaria'), sec.listarEstudiantes);
 router.post('/estudiantes', verificarToken, permitirRol('Secretaria'), sec.crearEstudiante);
+router.post('/estudiantes/importar', verificarToken, permitirRol('Secretaria'), sec.importarEstudiantes);
 router.put('/estudiantes/:id', verificarToken, permitirRol('Secretaria'), sec.actualizarEstudiante);
 router.delete('/estudiantes/:id', verificarToken, permitirRol('Secretaria'), sec.eliminarEstudiante);
 
@@ -33,11 +34,13 @@ router.put('/matriculas/:id', verificarToken, permitirRol('Secretaria'), sec.act
 router.delete('/matriculas/:id', verificarToken, permitirRol('Secretaria'), sec.eliminarMatricula);
 
 router.get('/pagos', verificarToken, permitirRol('Secretaria'), sec.listarPagos);
+router.get('/pagos/estado-cuenta/:id_matricula', verificarToken, permitirRol('Secretaria'), sec.estadoCuentaMatricula);
 router.post('/pagos', verificarToken, permitirRol('Secretaria'), sec.registrarPago);
 router.put('/pagos/:id', verificarToken, permitirRol('Secretaria'), sec.actualizarPago);
 router.delete('/pagos/:id', verificarToken, permitirRol('Secretaria'), sec.eliminarPago);
 
 router.post('/grados', verificarToken, permitirRol('Secretaria'), sec.crearGrado);
+router.post('/grados/promover', verificarToken, permitirRol('Secretaria'), sec.promoverGrado);
 router.put('/grados/:id', verificarToken, permitirRol('Secretaria'), sec.actualizarGrado);
 router.delete('/grados/:id', verificarToken, permitirRol('Secretaria'), sec.eliminarGrado);
 

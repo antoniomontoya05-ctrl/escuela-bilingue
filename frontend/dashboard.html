@@ -108,7 +108,14 @@
                             <button type="button" id="btnCancelarEst" onclick="cancelarEdicionEst()" class="btn btn-secondary d-none">Cancelar</button>
                         </div>
                     </form>
-                    <button onclick="exportarExcel('tablaEstudiantes', 'Estudiantes')" class="btn btn-sm btn-success mb-2">Exportar Excel</button>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <button onclick="exportarExcel('tablaEstudiantes', 'Estudiantes')" class="btn btn-sm btn-success"><i class="bi bi-file-earmark-excel me-1"></i>Exportar Excel</button>
+                        <button onclick="descargarPlantillaEstudiantes()" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1"></i>Plantilla Excel</button>
+                        <label class="btn btn-sm btn-outline-primary mb-0">
+                            <i class="bi bi-upload me-1"></i>Importar Excel/CSV
+                            <input type="file" id="archivoImportarEst" accept=".xlsx,.xls,.csv" class="d-none" onchange="importarEstudiantesExcel(event)">
+                        </label>
+                    </div>
                     <div class="table-responsive">
                         <table class="table table-bordered table-sm" id="tablaEstudiantes">
                             <thead class="table-light"><tr><th>Identidad</th><th>Nombre Completo</th><th>Encargado</th><th>Teléfono</th><th>Acciones</th></tr></thead>
@@ -169,6 +176,15 @@
                             <thead class="table-light"><tr><th>Recibo</th><th>Estudiante</th><th>Grado</th><th>Concepto</th><th>Monto</th><th>Método</th><th>Acciones</th></tr></thead>
                             <tbody></tbody>
                         </table>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-top">
+                        <h6 class="fw-bold mb-2" style="color: var(--inst-navy);"><i class="bi bi-card-checklist me-1"></i>Estado de Cuenta y Mensualidades por Alumno</h6>
+                        <div class="row g-2 align-items-center mb-3">
+                            <div class="col-md-6"><select id="estCuentaMatricula" class="form-select form-select-sm"></select></div>
+                            <div class="col-md-3"><button onclick="consultarEstadoCuenta()" class="btn btn-sm btn-inst w-100">Consultar Estado de Cuenta</button></div>
+                        </div>
+                        <div id="resultadoEstadoCuenta" class="d-none border rounded p-3 bg-light"></div>
                     </div>
                 </div>
 
@@ -241,6 +257,27 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="mt-4 pt-3 border-top">
+                        <h6 class="fw-bold mb-2" style="color: var(--inst-navy);"><i class="bi bi-arrow-up-right-circle me-1"></i>Promoción / Cierre de Año Lectivo</h6>
+                        <form id="formPromocion" class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label small mb-1">Grado Origen</label>
+                                <select id="promOrigen" class="form-select form-select-sm" required></select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small mb-1">Grado Destino</label>
+                                <select id="promDestino" class="form-select form-select-sm" required></select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small mb-1">Monto Matrícula (L)</label>
+                                <input type="number" id="promMonto" class="form-control form-control-sm" value="1500" min="1" step="0.01" required>
+                            </div>
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-sm btn-inst w-100">Promover Grado</button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
 
                 <div class="tab-pane fade" id="tabReportes">
@@ -302,6 +339,11 @@
 
                     <div>
                         <h5>Reporte 3: Rendimiento Académico (Calificaciones)</h5>
+                        <div class="row g-2 align-items-center mb-3 p-2 border rounded bg-light">
+                            <div class="col-md-auto"><span class="small fw-bold" style="color: var(--inst-navy);"><i class="bi bi-award me-1"></i>Boleta Oficial Individual:</span></div>
+                            <div class="col-md-5"><select id="boletaMatricula" class="form-select form-select-sm"></select></div>
+                            <div class="col-md-3"><button onclick="generarBoletaPDF()" class="btn btn-sm btn-inst-gold w-100"><i class="bi bi-file-earmark-pdf me-1"></i>Generar Boleta PDF</button></div>
+                        </div>
                         <div class="row g-2 mb-2">
                             <div class="col-md-3"><select id="repNotGrado" class="form-select form-select-sm"></select></div>
                             <div class="col-md-2">
