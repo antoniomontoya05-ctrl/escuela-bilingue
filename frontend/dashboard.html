@@ -13,12 +13,16 @@
 </head>
 <body>
     <div class="app-shell">
-        <aside class="app-sidebar">
+        <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+        <aside id="appSidebar" class="app-sidebar">
             <div class="sidebar-brand">
-                <a class="brand-badge" href="#">
-                    <span class="brand-icon"><i class="bi bi-mortarboard-fill"></i></span>
-                    <span>Gestión Escolar 2026</span>
-                </a>
+                <div class="d-flex justify-content-between align-items-start">
+                    <a class="brand-badge" href="#">
+                        <span class="brand-icon"><i class="bi bi-mortarboard-fill"></i></span>
+                        <span>Gestión Escolar 2026</span>
+                    </a>
+                    <button id="btnCerrarMenu" type="button" class="btn btn-sm text-white d-lg-none p-1" aria-label="Cerrar menú"><i class="bi bi-x-lg"></i></button>
+                </div>
                 <small>Sistema Escolar Bilingüe</small>
             </div>
 
@@ -43,7 +47,10 @@
 
         <div class="app-main">
             <header class="app-topbar">
-                <h1 class="topbar-title"><i class="bi bi-building me-2 text-secondary"></i>Panel Administrativo</h1>
+                <div class="d-flex align-items-center gap-2">
+                    <button id="btnMenuMovil" type="button" class="btn btn-sm btn-inst d-lg-none" aria-label="Abrir menú"><i class="bi bi-list fs-5"></i></button>
+                    <h1 class="topbar-title"><i class="bi bi-building me-2 text-secondary"></i>Panel Administrativo</h1>
+                </div>
                 <div class="topbar-user">
                     <span id="infoUsuario" class="user-pill"></span>
                     <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalCambiarClave"><i class="bi bi-key me-1"></i>Cambiar Clave</button>
@@ -518,6 +525,30 @@
             const u = JSON.parse(localStorage.getItem('usuario') || '{}');
             if (u.rol === 'Secretaria') document.getElementById('navSecretaria')?.classList.remove('d-none');
             else if (u.rol === 'Docente') document.getElementById('navDocente')?.classList.remove('d-none');
+
+            const sidebar = document.getElementById('appSidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            const btnAbrir = document.getElementById('btnMenuMovil');
+            const btnCerrar = document.getElementById('btnCerrarMenu');
+
+            function abrirMenu() {
+                sidebar?.classList.add('open');
+                backdrop?.classList.add('show');
+            }
+            function cerrarMenu() {
+                sidebar?.classList.remove('open');
+                backdrop?.classList.remove('show');
+            }
+
+            btnAbrir?.addEventListener('click', () => {
+                if (sidebar?.classList.contains('open')) cerrarMenu();
+                else abrirMenu();
+            });
+            btnCerrar?.addEventListener('click', cerrarMenu);
+            backdrop?.addEventListener('click', cerrarMenu);
+            document.querySelectorAll('.sidebar-nav .nav-link').forEach((link) => {
+                link.addEventListener('click', cerrarMenu);
+            });
         })();
     </script>
     <script src="app.js"></script>
