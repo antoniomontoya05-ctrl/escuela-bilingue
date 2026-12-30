@@ -95,6 +95,18 @@ CREATE TABLE IF NOT EXISTS auditoria (
     INDEX idx_auditoria_entidad (entidad)
 );
 
+CREATE TABLE IF NOT EXISTS asistencias (
+    id_asistencia INT AUTO_INCREMENT PRIMARY KEY,
+    id_matricula INT NOT NULL,
+    fecha DATE NOT NULL,
+    estado ENUM('Presente', 'Ausente', 'Tardanza', 'Justificada') NOT NULL DEFAULT 'Presente',
+    observacion VARCHAR(150) NULL,
+    id_usuario_registro INT NULL,
+    FOREIGN KEY (id_matricula) REFERENCES matriculas(id_matricula),
+    UNIQUE KEY uk_matricula_fecha (id_matricula, fecha),
+    INDEX idx_asistencia_fecha (fecha)
+);
+
 INSERT INTO roles (nombre_rol) VALUES ('Secretaria'), ('Docente');
 
 -- Hash bcrypt para "123456"

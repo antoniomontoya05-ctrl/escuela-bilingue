@@ -123,6 +123,7 @@ async function cargarDatosSecretaria() {
     document.getElementById('repMatGrado').innerHTML = opcionesFiltroGrado;
     document.getElementById('repPagGrado').innerHTML = opcionesFiltroGrado;
     document.getElementById('repNotGrado').innerHTML = opcionesFiltroGrado;
+    if (document.getElementById('repAsistGrado')) document.getElementById('repAsistGrado').innerHTML = opcionesFiltroGrado;
 
     document.querySelector('#tablaGrados tbody').innerHTML = cacheGrados.map(g => `
         <tr>
@@ -531,6 +532,7 @@ async function cargarDatosDocente() {
             <td class="fw-bold">${parseFloat(n.promedio_final).toFixed(2)}</td>
             <td><button onclick="guardarNota(${n.id_nota})" class="btn btn-sm btn-primary">Guardar</button></td>
         </tr>`).join('');
+    cargarAsistenciaDocente();
 }
 
 async function guardarNota(idNota) {
@@ -544,11 +546,78 @@ async function guardarNota(idNota) {
     if (ok) { cargarDatosDocente(); inicializar(); }
 }
 
+async function cargarAsistenciaDocente() {
+    const idGrado = document.getElementById('docenteGrado')?.value;
+    const inputFecha = document.getElementById('asistFecha');
+    if (!idGrado || !inputFecha) return;
+    if (!inputFecha.value) {
+        const hoy = new Date().toISOString().split('T')[0];
+        inputFecha.value = hoy;
+        inputFecha.max = hoy;
+    }
+    const { ok, data } = await enviarPeticion(`/api/docente/asistencia/${idGrado}?fecha=${encodeURIComponent(inputFecha.value)}`);
+    if (!ok) return;
+    document.querySelector('#tablaAsistenciaDocente tbody').innerHTML = (data.datos || []).map(a => `
+        <tr data-matricula="${a.id_matricula}">
+            <td>${a.identidad}</td>
+            <td>${a.estudiante}</td>
+            <td>
+                <select class="form-select form-select-sm asist-estado">
+                    <option value="Presente" ${a.estado === 'Presente' ? 'selected' : ''}>Presente</option>
+                    <option value="Ausente" ${a.estado === 'Ausente' ? 'selected' : ''}>Ausente</option>
+                    <option value="Tardanza" ${a.estado === 'Tardanza' ? 'selected' : ''}>Tardanza</option>
+                    <option value="Justificada" ${a.estado === 'Justificada' ? 'selected' : ''}>Justificada</option>
+                </select>
+            </td>
+            <td><input type="text" class="form-control form-control-sm asist-obs" maxlength="150" value="${a.observacion || ''}" placeholder="Opcional..."></td>
+        </tr>`).join('');
+}
+
+async function guardarAsistenciaDocente() {
+    const idGrado = document.getElementById('docenteGrado')?.value;
+    const fecha = document.getElementById('asistFecha')?.value;
+    const filas = Array.from(document.querySelectorAll('#tablaAsistenciaDocente tbody tr'));
+    if (!idGrado || !fecha || filas.length === 0) return alert('No hay estudiantes cargados para guardar asistencia.');
+
+    const registros = filas.map(tr => ({
+        id_matricula: Number(tr.dataset.matricula),
+        estado: tr.querySelector('.asist-estado').value,
+        observacion: tr.querySelector('.asist-obs').value.trim()
+    }));
+
+    const { ok, data } = await enviarPeticion(`/api/docente/asistencia/${idGrado}`, 'POST', { fecha, registros });
+    alert(data.mensaje || data.error);
+    if (ok) cargarAsistenciaDocente();
+}
+
 // --- REPORTES CON FILTROS ---
 function cargarTodosLosReportes() {
     cargarReporteMatriculas();
     cargarReportePagos();
     cargarReporteNotas();
+    cargarReporteAsistencia();
+}
+
+async function cargarReporteAsistencia() {
+    const params = new URLSearchParams({
+        fecha_inicio: document.getElementById('repAsistInicio')?.value || '',
+        fecha_fin: document.getElementById('repAsistFin')?.value || '',
+        id_grado: document.getElementById('repAsistGrado')?.value || '',
+        estado: document.getElementById('repAsistEstado')?.value || ''
+    });
+    const { ok, data } = await enviarPeticion(`/api/reportes/asistencia?${params}`);
+    if (!ok) return;
+    document.getElementById('resumenRepAsistencia').textContent =
+        `Registros: ${data.resumen.total_registros} | Presentes: ${data.resumen.presentes} | Ausentes: ${data.resumen.ausentes} | Tardanzas: ${data.resumen.tardanzas} | Justificadas: ${data.resumen.justificadas}`;
+    document.querySelector('#tablaRepAsistencia tbody').innerHTML = data.datos.map(r => `
+        <tr>
+            <td>${r.fecha}</td>
+            <td>${r.identidad}</td>
+            <td>${r.estudiante}</td>
+            <td>${r.nombre_grado} "${r.seccion}"</td>
+            <td><span class="badge ${r.estado === 'Presente' ? 'bg-success' : r.estado === 'Ausente' ? 'bg-danger' : 'bg-warning text-dark'}">${r.estado}</span></td>
+            <td>${r.observacion || '-'}</td>
+        </tr>`).join('');
 }
 
 async function cargarReporteMatriculas() {

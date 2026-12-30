@@ -337,7 +337,7 @@
                         </div>
                     </div>
 
-                    <div>
+                    <div class="mb-5">
                         <h5>Reporte 3: Rendimiento Académico (Calificaciones)</h5>
                         <div class="row g-2 align-items-center mb-3 p-2 border rounded bg-light">
                             <div class="col-md-auto"><span class="small fw-bold" style="color: var(--inst-navy);"><i class="bi bi-award me-1"></i>Boleta Oficial Individual:</span></div>
@@ -364,6 +364,36 @@
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm" id="tablaRepNotas">
                                 <thead class="table-light"><tr><th>Estudiante</th><th>Grado</th><th>Materia</th><th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>Promedio</th><th>Estado</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h5>Reporte 4: Control de Asistencia</h5>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-2"><input type="date" id="repAsistInicio" class="form-control form-control-sm"></div>
+                            <div class="col-md-2"><input type="date" id="repAsistFin" class="form-control form-control-sm"></div>
+                            <div class="col-md-2"><select id="repAsistGrado" class="form-select form-select-sm"></select></div>
+                            <div class="col-md-2">
+                                <select id="repAsistEstado" class="form-select form-select-sm">
+                                    <option value="">Todos los estados</option>
+                                    <option value="Presente">Presente</option>
+                                    <option value="Ausente">Ausente</option>
+                                    <option value="Tardanza">Tardanza</option>
+                                    <option value="Justificada">Justificada</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 d-flex gap-2">
+                                <button onclick="cargarReporteAsistencia()" class="btn btn-sm btn-primary">Filtrar</button>
+                                <button onclick="exportarExcel('tablaRepAsistencia', 'Reporte_Asistencia')" class="btn btn-sm btn-success">Excel</button>
+                                <button onclick="exportarPDF('tablaRepAsistencia', 'Reporte de Control de Asistencia', 'resumenRepAsistencia')" class="btn btn-sm btn-danger">PDF</button>
+                            </div>
+                        </div>
+                        <div id="resumenRepAsistencia" class="alert alert-light border py-2 small fw-semibold mb-2"></div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" id="tablaRepAsistencia">
+                                <thead class="table-light"><tr><th>Fecha</th><th>Identidad</th><th>Estudiante</th><th>Grado</th><th>Estado</th><th>Observación</th></tr></thead>
                                 <tbody></tbody>
                             </table>
                         </div>
@@ -419,13 +449,32 @@
             </div>
 
             <h5>Cuadro de Calificaciones (0 - 100)</h5>
-            <div class="table-responsive">
+            <div class="table-responsive mb-4">
                 <table class="table table-bordered table-sm" id="tablaNotas">
                     <thead class="table-primary">
                         <tr><th>Estudiante</th><th>Materia</th><th>I Parcial</th><th>II Parcial</th><th>III Parcial</th><th>IV Parcial</th><th>Promedio</th><th>Guardar</th></tr>
                     </thead>
                     <tbody></tbody>
                 </table>
+            </div>
+
+            <div class="pt-3 border-top">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h5 class="mb-0"><i class="bi bi-calendar-check me-1"></i>Control de Asistencia Diaria</h5>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="date" id="asistFecha" class="form-control form-control-sm" onchange="cargarAsistenciaDocente()">
+                        <button onclick="cargarAsistenciaDocente()" class="btn btn-sm btn-outline-primary text-nowrap">Cargar Lista</button>
+                        <button onclick="guardarAsistenciaDocente()" class="btn btn-sm btn-inst text-nowrap">Guardar Asistencia</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm" id="tablaAsistenciaDocente">
+                        <thead class="table-dark">
+                            <tr><th>Identidad</th><th>Estudiante</th><th>Estado</th><th>Observación</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
             </div>
         </div>
             </main>

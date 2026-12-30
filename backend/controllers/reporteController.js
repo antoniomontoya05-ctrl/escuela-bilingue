@@ -212,3 +212,68 @@ exports.listarAuditoria = async (req, res) => {
         res.status(500).json({ error: 'Error al consultar la bitácora de auditoría.' });
     }
 };
+
+exports.reporteAsistencia = async (req, res) => {
+    const { id_grado, fecha_inicio, fecha_fin, estado, busqueda } = req.query;
+    const condiciones = ["m.estado_matricula = 'Activa'"];
+    const params = [];
+
+    if (req.usuario?.rol === 'Docente') {
+        condiciones.push('EXISTS (SELECT 1 FROM materias mat WHERE mat.id_grado = g.id_grado AND mat.id_docente = ?)');
+        params.push(req.usuario.id);
+    }
+    if (id_grado) {
+        condiciones.push('m.id_grado = ?');
+        params.push(id_grado);
+    }
+    if (fecha_inicio) {
+        condiciones.push('a.fecha >= ?');
+        params.push(fecha_inicio);
+    }
+    if (fecha_fin) {
+        condiciones.push('a.fecha <= ?');
+        params.push(fecha_fin);
+    }
+    if (estado) {
+        condiciones.push('a.estado = ?');
+        params.push(estado);
+    }
+    if (busqueda?.trim()) {
+        condiciones.push("(e.identidad LIKE ? OR CONCAT(e.nombres, ' ', e.apellidos) LIKE ?)");
+        const term = `%${busqueda.trim()}%`;
+        params.push(term, term);
+    }
+
+    const where = `WHERE ${condiciones.join(' AND ')}`;
+    try {
+        const [rows] = await db.query(`
+            SELECT DATE_FORMAT(a.fecha, '%Y-%m-%d') AS fecha, e.identidad,
+                   CONCAT(e.nombres, ' ', e.apellidos) AS estudiante,
+                   g.nombre_grado, g.seccion, a.estado, COALESCE(a.observacion, '') AS observacion
+            FROM asistencias a
+            JOIN matriculas m ON a.id_matricula = m.id_matricula
+            JOIN estudiantes e ON m.id_estudiante = e.id_estudiante
+            JOIN grados g ON m.id_grado = g.id_grado
+            ${where}
+            ORDER BY a.fecha DESC, g.nombre_grado ASC, estudiante ASC
+        `, params);
+
+        const presentes = rows.filter(r => r.estado === 'Presente').length;
+        const ausentes = rows.filter(r => r.estado === 'Ausente').length;
+        const tardanzas = rows.filter(r => r.estado === 'Tardanza').length;
+        const justificadas = rows.filter(r => r.estado === 'Justificada').length;
+
+        res.json({
+            datos: rows,
+            resumen: {
+                total_registros: rows.length,
+                presentes,
+                ausentes,
+                tardanzas,
+                justificadas
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Error al generar reporte de asistencia.' });
+    }
+};

@@ -14,6 +14,7 @@ router.get('/auditoria', verificarToken, permitirRol('Secretaria'), rep.listarAu
 router.get('/reportes/matriculas', verificarToken, permitirRol('Secretaria'), rep.reporteMatriculas);
 router.get('/reportes/pagos', verificarToken, permitirRol('Secretaria'), rep.reportePagos);
 router.get('/reportes/notas', verificarToken, permitirRol('Secretaria', 'Docente'), rep.reporteNotas);
+router.get('/reportes/asistencia', verificarToken, permitirRol('Secretaria', 'Docente'), rep.reporteAsistencia);
 router.get('/grados', verificarToken, sec.listarGrados);
 
 router.get('/usuarios', verificarToken, permitirRol('Secretaria'), auth.listarUsuarios);
@@ -52,5 +53,7 @@ router.delete('/materias/:id', verificarToken, permitirRol('Secretaria'), sec.el
 router.get('/docente/lista/:id_grado', verificarToken, permitirRol('Docente'), doc.listaPorGrado);
 router.get('/docente/notas/:id_grado', verificarToken, permitirRol('Docente'), doc.obtenerNotasPorGrado);
 router.put('/docente/notas/:id_nota', verificarToken, permitirRol('Docente'), doc.guardarNotas);
+router.get('/docente/asistencia/:id_grado', verificarToken, permitirRol('Docente'), doc.obtenerAsistenciaPorGrado);
+router.post('/docente/asistencia/:id_grado', verificarToken, permitirRol('Docente'), doc.guardarAsistenciaPorGrado);
 
 module.exports = router;
