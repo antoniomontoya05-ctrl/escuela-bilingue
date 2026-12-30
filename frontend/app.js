@@ -601,4 +601,47 @@ async function cargarReporteNotas() {
         </tr>`).join('');
 }
 
+async function cargarAuditoria() {
+    const entidad = document.getElementById('filtroAudEntidad')?.value || '';
+    const query = entidad ? `?entidad=${encodeURIComponent(entidad)}` : '';
+    const { ok, data } = await enviarPeticion(`/api/auditoria${query}`);
+    if (!ok) return;
+    document.querySelector('#tablaAuditoria tbody').innerHTML = data.map(a => `
+        <tr>
+            <td>${new Date(a.fecha_hora).toLocaleString()}</td>
+            <td>${a.usuario_nombre}</td>
+            <td><span class="badge bg-secondary">${a.rol}</span></td>
+            <td><span class="badge bg-info text-dark">${a.accion}</span></td>
+            <td>${a.entidad}</td>
+            <td>${a.id_registro ?? '-'}</td>
+            <td>${a.detalle || '-'}</td>
+        </tr>`).join('');
+}
+
+document.getElementById('formCambiarClave')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const alerta = document.getElementById('alertaClave');
+    alerta.classList.add('d-none');
+
+    const password_actual = document.getElementById('claveActual').value;
+    const password_nueva = document.getElementById('claveNueva').value;
+    const confirmar = document.getElementById('claveConfirmar').value;
+
+    if (password_nueva !== confirmar) {
+        alerta.textContent = 'La nueva contraseña y la confirmación no coinciden.';
+        alerta.classList.remove('d-none');
+        return;
+    }
+
+    const { ok, data } = await enviarPeticion('/api/perfil/password', 'PUT', { password_actual, password_nueva });
+    if (!ok) {
+        alerta.textContent = data.error || 'No se pudo actualizar la contraseña.';
+        alerta.classList.remove('d-none');
+        return;
+    }
+    e.target.reset();
+    bootstrap.Modal.getInstance(document.getElementById('modalCambiarClave'))?.hide();
+    alert(data.mensaje);
+});
+
 inicializar();

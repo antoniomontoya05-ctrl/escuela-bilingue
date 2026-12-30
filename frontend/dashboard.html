@@ -14,6 +14,7 @@
         <a class="navbar-brand fw-bold" href="#">Gestión Escolar 2026</a>
         <div class="ms-auto d-flex align-items-center text-white">
             <span id="infoUsuario" class="me-3 small"></span>
+            <button class="btn btn-sm btn-outline-light me-2" data-bs-toggle="modal" data-bs-target="#modalCambiarClave">Cambiar Clave</button>
             <button onclick="cerrarSesion()" class="btn btn-sm btn-outline-light">Salir</button>
         </div>
     </nav>
@@ -54,6 +55,7 @@
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabUsuarios">4. Usuarios</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAcademico">5. Grados y Materias</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabReportes" onclick="cargarTodosLosReportes()">6. Reportes y Consultas</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAuditoria" onclick="cargarAuditoria()">7. Bitácora</button></li>
             </ul>
 
             <div class="tab-content bg-white p-4 rounded shadow-sm">
@@ -291,6 +293,32 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="tab-pane fade" id="tabAuditoria">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0">Bitácora de Auditoría (Últimos 100 eventos)</h5>
+                        <div class="d-flex gap-2">
+                            <select id="filtroAudEntidad" class="form-select form-select-sm" onchange="cargarAuditoria()">
+                                <option value="">Todas las entidades</option>
+                                <option value="auth">Sesión / Clave</option>
+                                <option value="estudiantes">Estudiantes</option>
+                                <option value="matriculas">Matrículas</option>
+                                <option value="pagos">Pagos</option>
+                                <option value="notas">Notas</option>
+                                <option value="usuarios">Usuarios</option>
+                            </select>
+                            <button onclick="cargarAuditoria()" class="btn btn-sm btn-primary">Actualizar</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-striped table-sm" id="tablaAuditoria">
+                            <thead class="table-dark">
+                                <tr><th>Fecha/Hora</th><th>Usuario</th><th>Rol</th><th>Acción</th><th>Entidad</th><th>ID</th><th>Detalle</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -322,6 +350,37 @@
                     </thead>
                     <tbody></tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalCambiarClave" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <form id="formCambiarClave">
+                    <div class="modal-header">
+                        <h6 class="modal-title fw-bold">Cambiar Contraseña</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-2">
+                            <label class="form-label small">Contraseña actual</label>
+                            <input type="password" id="claveActual" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Nueva contraseña (mín. 6 caracteres)</label>
+                            <input type="password" id="claveNueva" class="form-control form-control-sm" minlength="6" required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Confirmar nueva contraseña</label>
+                            <input type="password" id="claveConfirmar" class="form-control form-control-sm" minlength="6" required>
+                        </div>
+                        <div id="alertaClave" class="alert alert-danger d-none py-1 px-2 small mb-0"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Actualizar Contraseña</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { auditarDesdeReq } = require('../utils/auditoria');
 const {
     ESTADOS_MATRICULA_VALIDOS,
     validarCamposEstudiante,
@@ -23,10 +24,11 @@ exports.crearEstudiante = async (req, res) => {
 
     const { identidad, nombres, apellidos, fecha_nacimiento, encargado_nombre, encargado_telefono } = req.body;
     try {
-        await db.query(
+        const [result] = await db.query(
             'INSERT INTO estudiantes (identidad, nombres, apellidos, fecha_nacimiento, encargado_nombre, encargado_telefono) VALUES (?, ?, ?, ?, ?, ?)',
             [identidad.trim(), nombres.trim(), apellidos.trim(), fecha_nacimiento, encargado_nombre.trim(), encargado_telefono.trim()]
         );
+        await auditarDesdeReq(req, 'CREAR', 'estudiantes', result.insertId, `${nombres.trim()} ${apellidos.trim()} (${identidad.trim()})`);
         res.status(201).json({ mensaje: 'Estudiante registrado.' });
     } catch (err) {
         res.status(400).json({ error: 'Error: Verifique que la identidad no esté duplicada.' });
@@ -210,6 +212,7 @@ exports.actualizarPago = async (req, res) => {
             [concepto.trim(), montoNum, metodo_pago, req.params.id]
         );
         if (result.affectedRows === 0) return res.status(404).json({ error: 'Pago no encontrado.' });
+        await auditarDesdeReq(req, 'ACTUALIZAR', 'pagos', Number(req.params.id), `${concepto.trim()} - L ${montoNum}`);
         res.json({ mensaje: 'Pago actualizado correctamente.' });
     } catch (err) {
         res.status(500).json({ error: 'Error al actualizar el pago.' });
@@ -220,6 +223,7 @@ exports.eliminarPago = async (req, res) => {
     try {
         const [result] = await db.query('DELETE FROM pagos WHERE id_pago = ?', [req.params.id]);
         if (result.affectedRows === 0) return res.status(404).json({ error: 'Pago no encontrado.' });
+        await auditarDesdeReq(req, 'ELIMINAR', 'pagos', Number(req.params.id), 'Pago anulado');
         res.json({ mensaje: 'Pago anulado correctamente.' });
     } catch (err) {
         res.status(500).json({ error: 'Error al eliminar el pago.' });
@@ -228,6 +232,17 @@ exports.eliminarPago = async (req, res) => {
 
 exports.listarGrados = async (req, res) => {
     try {
+        if (req.usuario?.rol === 'Docente') {
+            const [rows] = await db.query(
+                `SELECT DISTINCT g.*
+                 FROM grados g
+                 JOIN materias m ON m.id_grado = g.id_grado
+                 WHERE m.id_docente = ?
+                 ORDER BY g.anio_lectivo DESC, g.nombre_grado ASC, g.seccion ASC`,
+                [req.usuario.id]
+            );
+            return res.json(rows);
+        }
         const [rows] = await db.query('SELECT * FROM grados ORDER BY anio_lectivo DESC, nombre_grado ASC, seccion ASC');
         res.json(rows);
     } catch (err) {

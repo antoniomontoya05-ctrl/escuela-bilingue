@@ -23,6 +23,10 @@ exports.reporteMatriculas = async (req, res) => {
     const condiciones = [];
     const params = [];
 
+    if (req.usuario?.rol === 'Docente') {
+        condiciones.push('mat.id_docente = ?');
+        params.push(req.usuario.id);
+    }
     if (id_grado) {
         condiciones.push('m.id_grado = ?');
         params.push(id_grado);
@@ -83,6 +87,10 @@ exports.reportePagos = async (req, res) => {
         condiciones.push('p.metodo_pago = ?');
         params.push(metodo_pago);
     }
+    if (req.usuario?.rol === 'Docente') {
+        condiciones.push('mat.id_docente = ?');
+        params.push(req.usuario.id);
+    }
     if (id_grado) {
         condiciones.push('m.id_grado = ?');
         params.push(id_grado);
@@ -121,6 +129,10 @@ exports.reporteNotas = async (req, res) => {
     const condiciones = ["m.estado_matricula = 'Activa'"];
     const params = [];
 
+    if (req.usuario?.rol === 'Docente') {
+        condiciones.push('mat.id_docente = ?');
+        params.push(req.usuario.id);
+    }
     if (id_grado) {
         condiciones.push('m.id_grado = ?');
         params.push(id_grado);
@@ -169,5 +181,34 @@ exports.reporteNotas = async (req, res) => {
         });
     } catch (error) {
         res.status(500).json({ error: 'Error al generar reporte académico.' });
+    }
+};
+
+exports.listarAuditoria = async (req, res) => {
+    const { entidad, accion } = req.query;
+    const condiciones = [];
+    const params = [];
+
+    if (entidad) {
+        condiciones.push('entidad = ?');
+        params.push(entidad);
+    }
+    if (accion) {
+        condiciones.push('accion = ?');
+        params.push(accion);
+    }
+    const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
+    try {
+        const [rows] = await db.query(
+            `SELECT id_auditoria, id_usuario, usuario_nombre, rol, accion, entidad, id_registro, detalle, fecha_hora
+             FROM auditoria
+             ${where}
+             ORDER BY id_auditoria DESC
+             LIMIT 100`,
+            params
+        );
+        res.json(rows);
+    } catch (error) {
+        res.status(500).json({ error: 'Error al consultar la bitácora de auditoría.' });
     }
 };

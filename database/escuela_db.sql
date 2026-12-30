@@ -81,6 +81,20 @@ CREATE TABLE notas (
     UNIQUE KEY uk_matricula_materia (id_matricula, id_materia)
 );
 
+CREATE TABLE IF NOT EXISTS auditoria (
+    id_auditoria INT AUTO_INCREMENT PRIMARY KEY,
+    id_usuario INT NULL,
+    usuario_nombre VARCHAR(120) NOT NULL,
+    rol VARCHAR(40) NOT NULL,
+    accion VARCHAR(30) NOT NULL,
+    entidad VARCHAR(50) NOT NULL,
+    id_registro INT NULL,
+    detalle VARCHAR(255) NULL,
+    fecha_hora TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_auditoria_fecha (fecha_hora),
+    INDEX idx_auditoria_entidad (entidad)
+);
+
 INSERT INTO roles (nombre_rol) VALUES ('Secretaria'), ('Docente');
 
 -- Hash bcrypt para "123456"

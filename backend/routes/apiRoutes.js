@@ -7,8 +7,10 @@ const doc = require('../controllers/docenteController');
 const rep = require('../controllers/reporteController');
 
 router.post('/login', auth.login);
+router.put('/perfil/password', verificarToken, auth.cambiarPassword);
 
 router.get('/dashboard', verificarToken, rep.obtenerDashboard);
+router.get('/auditoria', verificarToken, permitirRol('Secretaria'), rep.listarAuditoria);
 router.get('/reportes/matriculas', verificarToken, permitirRol('Secretaria'), rep.reporteMatriculas);
 router.get('/reportes/pagos', verificarToken, permitirRol('Secretaria'), rep.reportePagos);
 router.get('/reportes/notas', verificarToken, permitirRol('Secretaria', 'Docente'), rep.reporteNotas);
