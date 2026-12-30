@@ -3,34 +3,50 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acceso - Sistema Escolar</title>
+    <title>Acceso Institucional - Sistema Escolar Bilingüe</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
 </head>
-<body class="bg-light d-flex align-items-center vh-100">
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-md-4">
-                <div class="card shadow border-0">
-                    <div class="card-body p-4">
-                        <h4 class="text-center mb-3 fw-bold text-primary">Sistema Académico</h4>
-                        <p class="text-muted text-center small">Ingrese sus credenciales institucionales</p>
-                        <div id="alertaLogin" class="alert alert-danger d-none"></div>
-                        <form id="formLogin">
-                            <div class="mb-3">
-                                <label class="form-label">Correo Electrónico</label>
-                                <input type="email" id="email" class="form-control" required placeholder="usuario@escuela.edu">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Contraseña</label>
-                                <input type="password" id="password" class="form-control" required placeholder="••••••">
-                            </div>
-                            <button type="submit" class="btn btn-primary w-100">Iniciar Sesión</button>
-                        </form>
+<body class="login-page">
+    <div class="login-card">
+        <div class="card-body p-4 p-sm-5">
+            <div class="text-center mb-4">
+                <div class="login-crest">
+                    <i class="bi bi-mortarboard-fill"></i>
+                </div>
+                <h4 class="login-title mb-1">Sistema Escolar Bilingüe</h4>
+                <p class="text-muted small mb-0">Portal Institucional · Gestión Escolar 2026</p>
+            </div>
+
+            <div id="alertaLogin" class="alert alert-danger d-none py-2 small"></div>
+
+            <form id="formLogin">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-secondary">Correo Institucional</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-envelope text-secondary"></i></span>
+                        <input type="email" id="email" class="form-control" required placeholder="usuario@escuela.edu">
                     </div>
                 </div>
+                <div class="mb-4">
+                    <label class="form-label small fw-semibold text-secondary">Contraseña</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-lock text-secondary"></i></span>
+                        <input type="password" id="password" class="form-control" required placeholder="••••••">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-inst w-100 py-2">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Iniciar Sesión
+                </button>
+            </form>
+
+            <div class="text-center mt-4 pt-3 border-top">
+                <small class="text-muted">Acceso autorizado únicamente para personal institucional</small>
             </div>
         </div>
     </div>
+
     <script>
         document.getElementById('formLogin').addEventListener('submit', async (e) => {
             e.preventDefault();
