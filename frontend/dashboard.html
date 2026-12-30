@@ -10,6 +10,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body>
     <div class="app-shell">
@@ -38,6 +39,13 @@
 
             <ul id="navDocente" class="nav flex-column sidebar-nav d-none">
                 <li class="nav-item"><a class="nav-link active" href="#panelDocente"><i class="bi bi-clipboard2-check-fill"></i> Aula y Calificaciones</a></li>
+            </ul>
+
+            <ul id="navDirector" class="nav flex-column sidebar-nav d-none" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabDirResumen"><i class="bi bi-speedometer2"></i> Resumen Ejecutivo</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDirMorosidad"><i class="bi bi-cash-stack"></i> Morosidad y Caja</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDirAcademico"><i class="bi bi-mortarboard-fill"></i> Académico y Asistencia</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDirAuditoria" onclick="cargarAuditoriaDirector()"><i class="bi bi-shield-check"></i> Bitácora General</button></li>
             </ul>
 
             <div class="sidebar-footer">
@@ -206,6 +214,7 @@
                             <select id="usuRol" class="form-select">
                                 <option value="1">Secretaría</option>
                                 <option value="2">Docente</option>
+                                <option value="3">Director / Dueño</option>
                             </select>
                         </div>
                         <div class="col-md-2 d-flex gap-2">
@@ -484,6 +493,182 @@
                 </div>
             </div>
         </div>
+
+        <div id="panelDirector" class="d-none">
+            <div class="tab-content inst-panel">
+                <div class="tab-pane fade show active" id="tabDirResumen">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="mb-0 border-0 pb-0">Resumen Ejecutivo de Dirección</h5>
+                        <button onclick="cargarResumenDirector()" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-clockwise me-1"></i>Actualizar</button>
+                    </div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-6 col-xl-3">
+                            <div class="p-3 border rounded bg-light h-100">
+                                <small class="text-muted fw-semibold d-block">Ingresos del Mes</small>
+                                <h4 id="dirIngresosMes" class="fw-bold mb-0 text-success">L 0.00</h4>
+                            </div>
+                        </div>
+                        <div class="col-6 col-xl-3">
+                            <div class="p-3 border rounded bg-light h-100">
+                                <small class="text-muted fw-semibold d-block">Matrículas Retiradas</small>
+                                <h4 id="dirRetiros" class="fw-bold mb-0 text-danger">0</h4>
+                            </div>
+                        </div>
+                        <div class="col-6 col-xl-3">
+                            <div class="p-3 border rounded bg-light h-100">
+                                <small class="text-muted fw-semibold d-block">Tasa de Aprobación</small>
+                                <h4 id="dirTasaAprob" class="fw-bold mb-0" style="color: var(--inst-navy);">0%</h4>
+                            </div>
+                        </div>
+                        <div class="col-6 col-xl-3">
+                            <div class="p-3 border rounded bg-light h-100">
+                                <small class="text-muted fw-semibold d-block">% Asistencia Global</small>
+                                <h4 id="dirPctAsist" class="fw-bold mb-0 text-info">100%</h4>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-4 mb-4">
+                        <div class="col-lg-5">
+                            <div class="border rounded p-3 h-100">
+                                <h6 class="fw-bold mb-3" style="color: var(--inst-navy);"><i class="bi bi-pie-chart-fill me-1"></i>Ingresos por Método de Pago</h6>
+                                <div style="position: relative; height: 240px;">
+                                    <canvas id="chartMetodosPago"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-7">
+                            <div class="border rounded p-3 h-100">
+                                <h6 class="fw-bold mb-3" style="color: var(--inst-navy);"><i class="bi bi-bar-chart-fill me-1"></i>Ocupación por Grado (Inscritos vs. Cupo)</h6>
+                                <div style="position: relative; height: 240px;">
+                                    <canvas id="chartOcupacionGrados"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold mb-2" style="color: var(--inst-navy);"><i class="bi bi-table me-1"></i>Detalle de Ocupación por Grado</h6>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm" id="tablaDirOcupacion">
+                            <thead class="table-light">
+                                <tr><th>Grado</th><th>Sección</th><th>Año</th><th>Inscritos</th><th>Cupo</th><th>Ocupación</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="tabDirMorosidad">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="mb-0 border-0 pb-0">Control de Morosidad y Alertas de Caja</h5>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <select id="dirMesMorosidad" class="form-select form-select-sm" style="width: auto;" onchange="cargarResumenDirector()">
+                                <option value="Enero">Enero</option>
+                                <option value="Febrero">Febrero</option>
+                                <option value="Marzo">Marzo</option>
+                                <option value="Abril">Abril</option>
+                                <option value="Mayo">Mayo</option>
+                                <option value="Junio">Junio</option>
+                                <option value="Julio">Julio</option>
+                                <option value="Agosto">Agosto</option>
+                                <option value="Septiembre">Septiembre</option>
+                                <option value="Octubre">Octubre</option>
+                                <option value="Noviembre">Noviembre</option>
+                                <option value="Diciembre">Diciembre</option>
+                            </select>
+                            <button onclick="exportarExcel('tablaDirMorosidad', 'Morosidad_Pendientes')" class="btn btn-sm btn-success">Excel</button>
+                            <button onclick="exportarPDF('tablaDirMorosidad', 'Control de Morosidad', 'resumenDirMorosidad')" class="btn btn-sm btn-danger">PDF</button>
+                        </div>
+                    </div>
+                    <div id="resumenDirMorosidad" class="alert alert-light border py-2 small fw-semibold mb-3"></div>
+                    <div class="table-responsive mb-4">
+                        <table class="table table-bordered table-sm" id="tablaDirMorosidad">
+                            <thead class="table-light">
+                                <tr><th>Identidad</th><th>Estudiante</th><th>Grado</th><th>Encargado</th><th>Teléfono</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+
+                    <h6 class="fw-bold mb-2" style="color: var(--inst-navy);"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Alertas Recientes de Caja y Seguridad</h6>
+                    <div class="table-responsive">
+                        <table class="table table-striped table-sm" id="tablaDirAlertas">
+                            <thead class="table-dark">
+                                <tr><th>Fecha/Hora</th><th>Usuario</th><th>Rol</th><th>Acción</th><th>Entidad</th><th>Detalle</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="tabDirAcademico">
+                    <div class="mb-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <h5 class="mb-0 border-0 pb-0">Estudiantes en Riesgo Académico (&lt; 70%)</h5>
+                            <div class="d-flex gap-2">
+                                <button onclick="exportarExcel('tablaDirRiesgo', 'Riesgo_Academico')" class="btn btn-sm btn-success">Excel</button>
+                                <button onclick="exportarPDF('tablaDirRiesgo', 'Estudiantes en Riesgo Academico', 'resumenDirAcademico')" class="btn btn-sm btn-danger">PDF</button>
+                            </div>
+                        </div>
+                        <div id="resumenDirAcademico" class="alert alert-light border py-2 small fw-semibold mb-2"></div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" id="tablaDirRiesgo">
+                                <thead class="table-light">
+                                    <tr><th>Identidad</th><th>Estudiante</th><th>Grado</th><th>Materia</th><th>Promedio</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <h5 class="mb-0 border-0 pb-0">Alertas de Ausentismo y Tardanzas</h5>
+                            <div class="d-flex gap-2">
+                                <button onclick="exportarExcel('tablaDirAusentismo', 'Alertas_Ausentismo')" class="btn btn-sm btn-success">Excel</button>
+                                <button onclick="exportarPDF('tablaDirAusentismo', 'Alertas de Ausentismo', 'resumenDirAsistencia')" class="btn btn-sm btn-danger">PDF</button>
+                            </div>
+                        </div>
+                        <div id="resumenDirAsistencia" class="alert alert-light border py-2 small fw-semibold mb-2"></div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" id="tablaDirAusentismo">
+                                <thead class="table-light">
+                                    <tr><th>Identidad</th><th>Estudiante</th><th>Grado</th><th>Faltas</th><th>Tardanzas</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="tabDirAuditoria">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="mb-0 border-0 pb-0">Bitácora General del Sistema (Últimos 100 eventos)</h5>
+                        <div class="d-flex gap-2">
+                            <select id="filtroDirAudEntidad" class="form-select form-select-sm" onchange="cargarAuditoriaDirector()">
+                                <option value="">Todas las entidades</option>
+                                <option value="auth">Sesión / Clave</option>
+                                <option value="estudiantes">Estudiantes</option>
+                                <option value="matriculas">Matrículas</option>
+                                <option value="pagos">Pagos</option>
+                                <option value="notas">Notas</option>
+                                <option value="asistencias">Asistencias</option>
+                                <option value="usuarios">Usuarios</option>
+                            </select>
+                            <button onclick="cargarAuditoriaDirector()" class="btn btn-sm btn-primary">Actualizar</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-striped table-sm" id="tablaDirAuditoria">
+                            <thead class="table-dark">
+                                <tr><th>Fecha/Hora</th><th>Usuario</th><th>Rol</th><th>Acción</th><th>Entidad</th><th>ID</th><th>Detalle</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
             </main>
         </div>
     </div>
@@ -525,6 +710,11 @@
             const u = JSON.parse(localStorage.getItem('usuario') || '{}');
             if (u.rol === 'Secretaria') document.getElementById('navSecretaria')?.classList.remove('d-none');
             else if (u.rol === 'Docente') document.getElementById('navDocente')?.classList.remove('d-none');
+            else if (u.rol === 'Director') {
+                document.getElementById('navDirector')?.classList.remove('d-none');
+                const titleEl = document.querySelector('.topbar-title');
+                if (titleEl) titleEl.innerHTML = '<i class="bi bi-briefcase-fill me-2 text-secondary"></i>Panel Ejecutivo — Dirección';
+            }
 
             const sidebar = document.getElementById('appSidebar');
             const backdrop = document.getElementById('sidebarBackdrop');

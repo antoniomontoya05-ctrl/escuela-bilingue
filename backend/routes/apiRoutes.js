@@ -10,11 +10,12 @@ router.post('/login', auth.login);
 router.put('/perfil/password', verificarToken, auth.cambiarPassword);
 
 router.get('/dashboard', verificarToken, rep.obtenerDashboard);
-router.get('/auditoria', verificarToken, permitirRol('Secretaria'), rep.listarAuditoria);
-router.get('/reportes/matriculas', verificarToken, permitirRol('Secretaria'), rep.reporteMatriculas);
-router.get('/reportes/pagos', verificarToken, permitirRol('Secretaria'), rep.reportePagos);
-router.get('/reportes/notas', verificarToken, permitirRol('Secretaria', 'Docente'), rep.reporteNotas);
-router.get('/reportes/asistencia', verificarToken, permitirRol('Secretaria', 'Docente'), rep.reporteAsistencia);
+router.get('/director/resumen', verificarToken, permitirRol('Director'), rep.obtenerResumenDirector);
+router.get('/auditoria', verificarToken, permitirRol('Secretaria', 'Director'), rep.listarAuditoria);
+router.get('/reportes/matriculas', verificarToken, permitirRol('Secretaria', 'Director'), rep.reporteMatriculas);
+router.get('/reportes/pagos', verificarToken, permitirRol('Secretaria', 'Director'), rep.reportePagos);
+router.get('/reportes/notas', verificarToken, permitirRol('Secretaria', 'Docente', 'Director'), rep.reporteNotas);
+router.get('/reportes/asistencia', verificarToken, permitirRol('Secretaria', 'Docente', 'Director'), rep.reporteAsistencia);
 router.get('/grados', verificarToken, sec.listarGrados);
 
 router.get('/usuarios', verificarToken, permitirRol('Secretaria'), auth.listarUsuarios);

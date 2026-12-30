@@ -277,3 +277,180 @@ exports.reporteAsistencia = async (req, res) => {
         res.status(500).json({ error: 'Error al generar reporte de asistencia.' });
     }
 };
+
+exports.obtenerResumenDirector = async (req, res) => {
+    const mesesAnio = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const mesSolicitado = req.query.mes?.trim();
+    const mesEvaluado = mesesAnio.find(m => m.toLowerCase() === (mesSolicitado || '').toLowerCase()) || mesesAnio[new Date().getMonth()];
+    const mesLike = `%${mesEvaluado.toLowerCase()}%`;
+
+    try {
+        const [[ingMes]] = await db.query(
+            `SELECT IFNULL(SUM(monto), 0) AS total
+             FROM pagos
+             WHERE YEAR(fecha_pago) = YEAR(CURDATE()) AND MONTH(fecha_pago) = MONTH(CURDATE())`
+        );
+        const [[ingAnio]] = await db.query(
+            `SELECT IFNULL(SUM(monto), 0) AS total
+             FROM pagos
+             WHERE YEAR(fecha_pago) = YEAR(CURDATE())`
+        );
+        const [[retiros]] = await db.query(
+            "SELECT COUNT(*) AS total FROM matriculas WHERE estado_matricula = 'Retirada'"
+        );
+        const [porMetodo] = await db.query(
+            `SELECT metodo_pago, IFNULL(SUM(monto), 0) AS total, COUNT(*) AS cantidad
+             FROM pagos
+             GROUP BY metodo_pago
+             ORDER BY total DESC`
+        );
+
+        const [pendientesRows] = await db.query(
+            `SELECT m.id_matricula, e.identidad,
+                    CONCAT(e.nombres, ' ', e.apellidos) AS estudiante,
+                    g.nombre_grado, g.seccion,
+                    e.encargado_nombre, e.encargado_telefono
+             FROM matriculas m
+             JOIN estudiantes e ON m.id_estudiante = e.id_estudiante
+             JOIN grados g ON m.id_grado = g.id_grado
+             WHERE m.estado_matricula = 'Activa'
+               AND NOT EXISTS (
+                   SELECT 1 FROM pagos p
+                   WHERE p.id_matricula = m.id_matricula
+                     AND LOWER(p.concepto) LIKE ?
+               )
+             ORDER BY g.nombre_grado ASC, estudiante ASC`,
+            [mesLike]
+        );
+        const [[totalActivas]] = await db.query(
+            "SELECT COUNT(*) AS total FROM matriculas WHERE estado_matricula = 'Activa'"
+        );
+
+        const [ocupacionRows] = await db.query(
+            `SELECT g.id_grado, g.nombre_grado, g.seccion, g.anio_lectivo, g.cupo_maximo,
+                    COUNT(m.id_matricula) AS inscritos
+             FROM grados g
+             LEFT JOIN matriculas m ON m.id_grado = g.id_grado AND m.estado_matricula = 'Activa'
+             GROUP BY g.id_grado, g.nombre_grado, g.seccion, g.anio_lectivo, g.cupo_maximo
+             ORDER BY g.anio_lectivo DESC, g.nombre_grado ASC, g.seccion ASC`
+        );
+        const ocupacion_grados = ocupacionRows.map(g => ({
+            ...g,
+            inscritos: Number(g.inscritos),
+            porcentaje: g.cupo_maximo > 0 ? Math.min(100, Number(((Number(g.inscritos) / Number(g.cupo_maximo)) * 100).toFixed(1))) : 0
+        }));
+
+        const [[acadStats]] = await db.query(
+            `SELECT COUNT(*) AS total_notas,
+                    SUM(CASE WHEN n.promedio_final >= 70 THEN 1 ELSE 0 END) AS aprobados,
+                    SUM(CASE WHEN n.promedio_final < 70 THEN 1 ELSE 0 END) AS reprobados
+             FROM notas n
+             JOIN matriculas m ON n.id_matricula = m.id_matricula
+             WHERE m.estado_matricula = 'Activa'`
+        );
+        const totalNotas = Number(acadStats.total_notas || 0);
+        const aprobados = Number(acadStats.aprobados || 0);
+        const reprobados = Number(acadStats.reprobados || 0);
+        const tasaAprobacion = totalNotas > 0 ? Number(((aprobados / totalNotas) * 100).toFixed(1)) : 0;
+
+        const [riesgoRows] = await db.query(
+            `SELECT CONCAT(e.nombres, ' ', e.apellidos) AS estudiante, e.identidad,
+                    g.nombre_grado, g.seccion, mat.nombre_materia, n.promedio_final
+             FROM notas n
+             JOIN matriculas m ON n.id_matricula = m.id_matricula
+             JOIN estudiantes e ON m.id_estudiante = e.id_estudiante
+             JOIN grados g ON m.id_grado = g.id_grado
+             JOIN materias mat ON n.id_materia = mat.id_materia
+             WHERE m.estado_matricula = 'Activa' AND n.promedio_final < 70
+             ORDER BY n.promedio_final ASC, g.nombre_grado ASC, estudiante ASC
+             LIMIT 30`
+        );
+
+        const [[asistStats]] = await db.query(
+            `SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN a.estado = 'Presente' THEN 1 ELSE 0 END) AS presentes,
+                    SUM(CASE WHEN a.estado = 'Ausente' THEN 1 ELSE 0 END) AS ausentes,
+                    SUM(CASE WHEN a.estado = 'Tardanza' THEN 1 ELSE 0 END) AS tardanzas,
+                    SUM(CASE WHEN a.estado = 'Justificada' THEN 1 ELSE 0 END) AS justificadas
+             FROM asistencias a
+             JOIN matriculas m ON a.id_matricula = m.id_matricula
+             WHERE m.estado_matricula = 'Activa'`
+        );
+        const totalAsist = Number(asistStats.total || 0);
+        const presentes = Number(asistStats.presentes || 0);
+        const ausentes = Number(asistStats.ausentes || 0);
+        const tardanzas = Number(asistStats.tardanzas || 0);
+        const justificadas = Number(asistStats.justificadas || 0);
+        const porcentajeAsistencia = totalAsist > 0 ? Number((((presentes + tardanzas + justificadas) / totalAsist) * 100).toFixed(1)) : 100;
+
+        const [ausentismoRows] = await db.query(
+            `SELECT e.identidad, CONCAT(e.nombres, ' ', e.apellidos) AS estudiante,
+                    g.nombre_grado, g.seccion,
+                    SUM(CASE WHEN a.estado = 'Ausente' THEN 1 ELSE 0 END) AS faltas,
+                    SUM(CASE WHEN a.estado = 'Tardanza' THEN 1 ELSE 0 END) AS tardanzas
+             FROM asistencias a
+             JOIN matriculas m ON a.id_matricula = m.id_matricula
+             JOIN estudiantes e ON m.id_estudiante = e.id_estudiante
+             JOIN grados g ON m.id_grado = g.id_grado
+             WHERE m.estado_matricula = 'Activa'
+             GROUP BY m.id_matricula, e.identidad, e.nombres, e.apellidos, g.nombre_grado, g.seccion
+             HAVING (faltas + tardanzas) > 0
+             ORDER BY faltas DESC, tardanzas DESC
+             LIMIT 15`
+        );
+
+        const [alertasAuditoria] = await db.query(
+            `SELECT id_auditoria, usuario_nombre, rol, accion, entidad, id_registro, detalle, fecha_hora
+             FROM auditoria
+             WHERE entidad IN ('pagos', 'usuarios', 'auth') OR accion = 'ELIMINAR'
+             ORDER BY id_auditoria DESC
+             LIMIT 15`
+        );
+
+        const totalActivasNum = Number(totalActivas.total || 0);
+        const pendientesNum = pendientesRows.length;
+
+        res.json({
+            mes_evaluado: mesEvaluado,
+            finanzas: {
+                ingresos_mes: Number(Number(ingMes.total || 0).toFixed(2)),
+                ingresos_anio: Number(Number(ingAnio.total || 0).toFixed(2)),
+                total_retiros: Number(retiros.total || 0),
+                por_metodo: porMetodo.map(pm => ({
+                    metodo_pago: pm.metodo_pago,
+                    total: Number(Number(pm.total || 0).toFixed(2)),
+                    cantidad: Number(pm.cantidad || 0)
+                }))
+            },
+            morosidad: {
+                al_dia: Math.max(0, totalActivasNum - pendientesNum),
+                pendientes: pendientesNum,
+                lista_pendientes: pendientesRows
+            },
+            ocupacion_grados,
+            academico: {
+                total_notas: totalNotas,
+                aprobados,
+                reprobados,
+                tasa_aprobacion: tasaAprobacion,
+                riesgo: riesgoRows
+            },
+            asistencia: {
+                total: totalAsist,
+                presentes,
+                ausentes,
+                tardanzas,
+                justificadas,
+                porcentaje_asistencia: porcentajeAsistencia,
+                ausentismo: ausentismoRows.map(a => ({
+                    ...a,
+                    faltas: Number(a.faltas || 0),
+                    tardanzas: Number(a.tardanzas || 0)
+                }))
+            },
+            alertas_auditoria: alertasAuditoria
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Error al cargar resumen ejecutivo de Dirección.' });
+    }
+};

@@ -16,6 +16,8 @@ let cachePagos = [];
 let cacheUsuarios = [];
 let cacheGrados = [];
 let cacheMaterias = [];
+let chartMetodosInst = null;
+let chartOcupacionInst = null;
 
 function cerrarSesion() {
     localStorage.clear();
@@ -79,6 +81,15 @@ async function inicializar() {
         const select = document.getElementById('docenteGrado');
         select.innerHTML = grados.map(g => `<option value="${g.id_grado}">${g.nombre_grado} - Sección ${g.seccion}</option>`).join('');
         if (grados.length > 0) cargarDatosDocente();
+    } else if (usuario.rol === 'Director') {
+        document.getElementById('panelDirector').classList.remove('d-none');
+        const selMes = document.getElementById('dirMesMorosidad');
+        if (selMes && !selMes.dataset.init) {
+            const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+            selMes.value = meses[new Date().getMonth()];
+            selMes.dataset.init = '1';
+        }
+        cargarResumenDirector();
     }
 }
 
@@ -905,5 +916,144 @@ document.getElementById('formPromocion')?.addEventListener('submit', async (e) =
     alert(data.mensaje || data.error);
     if (ok) inicializar();
 });
+
+// --- DIRECTOR / DUEÑO ---
+async function cargarResumenDirector() {
+    const mes = document.getElementById('dirMesMorosidad')?.value || '';
+    const query = mes ? `?mes=${encodeURIComponent(mes)}` : '';
+    const { ok, data } = await enviarPeticion(`/api/director/resumen${query}`);
+    if (!ok) return;
+
+    document.getElementById('dirIngresosMes').textContent = `L ${Number(data.finanzas.ingresos_mes || 0).toFixed(2)}`;
+    document.getElementById('dirRetiros').textContent = data.finanzas.total_retiros;
+    document.getElementById('dirTasaAprob').textContent = `${data.academico.tasa_aprobacion}%`;
+    document.getElementById('dirPctAsist').textContent = `${data.asistencia.porcentaje_asistencia}%`;
+
+    const selMes = document.getElementById('dirMesMorosidad');
+    if (selMes && data.mes_evaluado) selMes.value = data.mes_evaluado;
+
+    document.querySelector('#tablaDirOcupacion tbody').innerHTML = (data.ocupacion_grados || []).map(g => `
+        <tr>
+            <td>${g.nombre_grado}</td>
+            <td>${g.seccion}</td>
+            <td>${g.anio_lectivo}</td>
+            <td>${g.inscritos}</td>
+            <td>${g.cupo_maximo}</td>
+            <td style="min-width: 140px;">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="progress flex-grow-1" style="height: 8px;">
+                        <div class="progress-bar ${g.porcentaje >= 90 ? 'bg-danger' : g.porcentaje >= 70 ? 'bg-warning' : 'bg-success'}" style="width: ${g.porcentaje}%"></div>
+                    </div>
+                    <span class="small fw-semibold">${g.porcentaje}%</span>
+                </div>
+            </td>
+        </tr>`).join('');
+
+    document.getElementById('resumenDirMorosidad').textContent =
+        `Mes evaluado: ${data.mes_evaluado} | Al día: ${data.morosidad.al_dia} | Pendientes de pago: ${data.morosidad.pendientes}`;
+    document.querySelector('#tablaDirMorosidad tbody').innerHTML = (data.morosidad.lista_pendientes || []).map(p => `
+        <tr>
+            <td>${p.identidad}</td>
+            <td>${p.estudiante}</td>
+            <td>${p.nombre_grado} "${p.seccion}"</td>
+            <td>${p.encargado_nombre}</td>
+            <td>${p.encargado_telefono}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="text-center text-muted">Todos los estudiantes activos están al día en este mes.</td></tr>';
+
+    document.querySelector('#tablaDirAlertas tbody').innerHTML = (data.alertas_auditoria || []).map(a => `
+        <tr>
+            <td>${new Date(a.fecha_hora).toLocaleString()}</td>
+            <td>${a.usuario_nombre}</td>
+            <td><span class="badge bg-secondary">${a.rol}</span></td>
+            <td><span class="badge ${a.accion === 'ELIMINAR' ? 'bg-danger' : 'bg-warning text-dark'}">${a.accion}</span></td>
+            <td>${a.entidad}</td>
+            <td>${a.detalle || '-'}</td>
+        </tr>`).join('') || '<tr><td colspan="6" class="text-center text-muted">Sin alertas recientes registradas.</td></tr>';
+
+    document.getElementById('resumenDirAcademico').textContent =
+        `Notas evaluadas: ${data.academico.total_notas} | Aprobados: ${data.academico.aprobados} | Reprobados: ${data.academico.reprobados} | Tasa de aprobación: ${data.academico.tasa_aprobacion}%`;
+    document.querySelector('#tablaDirRiesgo tbody').innerHTML = (data.academico.riesgo || []).map(r => `
+        <tr>
+            <td>${r.identidad}</td>
+            <td>${r.estudiante}</td>
+            <td>${r.nombre_grado} "${r.seccion}"</td>
+            <td>${r.nombre_materia}</td>
+            <td class="fw-bold text-danger">${parseFloat(r.promedio_final).toFixed(2)}%</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="text-center text-muted">No hay estudiantes en riesgo académico.</td></tr>';
+
+    document.getElementById('resumenDirAsistencia').textContent =
+        `Registros: ${data.asistencia.total} | Presentes: ${data.asistencia.presentes} | Ausentes: ${data.asistencia.ausentes} | Tardanzas: ${data.asistencia.tardanzas} | Justificadas: ${data.asistencia.justificadas}`;
+    document.querySelector('#tablaDirAusentismo tbody').innerHTML = (data.asistencia.ausentismo || []).map(a => `
+        <tr>
+            <td>${a.identidad}</td>
+            <td>${a.estudiante}</td>
+            <td>${a.nombre_grado} "${a.seccion}"</td>
+            <td><span class="badge ${a.faltas > 0 ? 'bg-danger' : 'bg-secondary'}">${a.faltas}</span></td>
+            <td><span class="badge ${a.tardanzas > 0 ? 'bg-warning text-dark' : 'bg-secondary'}">${a.tardanzas}</span></td>
+        </tr>`).join('') || '<tr><td colspan="5" class="text-center text-muted">Sin faltas ni tardanzas registradas.</td></tr>';
+
+    if (window.Chart) {
+        const ctxMet = document.getElementById('chartMetodosPago');
+        if (ctxMet) {
+            if (chartMetodosInst) chartMetodosInst.destroy();
+            const labelsMet = (data.finanzas.por_metodo || []).map(m => m.metodo_pago);
+            const valsMet = (data.finanzas.por_metodo || []).map(m => m.total);
+            chartMetodosInst = new Chart(ctxMet, {
+                type: 'doughnut',
+                data: {
+                    labels: labelsMet.length ? labelsMet : ['Sin pagos'],
+                    datasets: [{
+                        data: valsMet.length ? valsMet : [1],
+                        backgroundColor: valsMet.length ? ['#0f294a', '#c59b27', '#15803d'] : ['#cbd5e1']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        const ctxOcu = document.getElementById('chartOcupacionGrados');
+        if (ctxOcu) {
+            if (chartOcupacionInst) chartOcupacionInst.destroy();
+            const grados = data.ocupacion_grados || [];
+            chartOcupacionInst = new Chart(ctxOcu, {
+                type: 'bar',
+                data: {
+                    labels: grados.map(g => `${g.nombre_grado} "${g.seccion}"`),
+                    datasets: [
+                        { label: 'Inscritos', data: grados.map(g => g.inscritos), backgroundColor: '#0f294a' },
+                        { label: 'Cupo Máximo', data: grados.map(g => g.cupo_maximo), backgroundColor: '#e0b84c' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+    }
+}
+
+async function cargarAuditoriaDirector() {
+    const entidad = document.getElementById('filtroDirAudEntidad')?.value || '';
+    const query = entidad ? `?entidad=${encodeURIComponent(entidad)}` : '';
+    const { ok, data } = await enviarPeticion(`/api/auditoria${query}`);
+    if (!ok) return;
+    document.querySelector('#tablaDirAuditoria tbody').innerHTML = data.map(a => `
+        <tr>
+            <td>${new Date(a.fecha_hora).toLocaleString()}</td>
+            <td>${a.usuario_nombre}</td>
+            <td><span class="badge bg-secondary">${a.rol}</span></td>
+            <td><span class="badge bg-info text-dark">${a.accion}</span></td>
+            <td>${a.entidad}</td>
+            <td>${a.id_registro ?? '-'}</td>
+            <td>${a.detalle || '-'}</td>
+        </tr>`).join('') || '<tr><td colspan="7" class="text-center text-muted">Sin eventos registrados.</td></tr>';
+}
 
 inicializar();

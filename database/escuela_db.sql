@@ -107,12 +107,13 @@ CREATE TABLE IF NOT EXISTS asistencias (
     INDEX idx_asistencia_fecha (fecha)
 );
 
-INSERT INTO roles (nombre_rol) VALUES ('Secretaria'), ('Docente');
+INSERT INTO roles (nombre_rol) VALUES ('Secretaria'), ('Docente'), ('Director');
 
 -- Hash bcrypt para "123456"
 INSERT INTO usuarios (nombre_completo, email, password_hash, id_rol) VALUES
 ('Ana María López (Secretaría)', 'secretaria@escuela.edu', '$2b$10$NX/.fAG2gHVq8Jrl4Z76H.3t3Kp7M4g0trOZpJEBSqQ7IC1YXBwby', 1),
-('Prof. Carlos Mendoza', 'docente@escuela.edu', '$2b$10$NX/.fAG2gHVq8Jrl4Z76H.3t3Kp7M4g0trOZpJEBSqQ7IC1YXBwby', 2);
+('Prof. Carlos Mendoza', 'docente@escuela.edu', '$2b$10$NX/.fAG2gHVq8Jrl4Z76H.3t3Kp7M4g0trOZpJEBSqQ7IC1YXBwby', 2),
+('Dirección General', 'director@escuela.edu', '$2b$10$NX/.fAG2gHVq8Jrl4Z76H.3t3Kp7M4g0trOZpJEBSqQ7IC1YXBwby', 3);
 
 INSERT INTO grados (nombre_grado, seccion, anio_lectivo) VALUES
 ('Séptimo Grado', 'A', 2026),

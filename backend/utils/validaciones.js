@@ -68,7 +68,7 @@ function validarUsuario({ nombre_completo, email, password, id_rol }, requierePa
     if (password && String(password).length < 6) {
         return 'La contraseña debe tener al menos 6 caracteres.';
     }
-    if (![1, 2].includes(Number(id_rol))) {
+    if (![1, 2, 3].includes(Number(id_rol))) {
         return 'El rol seleccionado no es válido.';
     }
     return null;

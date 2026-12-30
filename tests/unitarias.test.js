@@ -33,6 +33,8 @@ test('validarCamposEstudiante acepta datos válidos y rechaza formato incorrecto
 
 test('validarUsuario, validarGrado y validarMateria validan formatos correctamente', () => {
     assert.equal(validarUsuario({ nombre_completo: 'María López', email: 'maria@escuela.edu', password: 'secret1', id_rol: 1 }), null);
+    assert.equal(validarUsuario({ nombre_completo: 'Dirección General', email: 'director@escuela.edu', password: 'secret1', id_rol: 3 }), null);
+    assert.notEqual(validarUsuario({ nombre_completo: 'Dirección General', email: 'director@escuela.edu', password: 'secret1', id_rol: 4 }), null);
     assert.notEqual(validarUsuario({ nombre_completo: 'María 123', email: 'maria@escuela.edu', password: 'secret1', id_rol: 1 }), null);
     assert.notEqual(validarUsuario({ nombre_completo: 'María López', email: 'correo-malo', password: 'secret1', id_rol: 1 }), null);
 
